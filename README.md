@@ -18,7 +18,7 @@ No notifications, badges, streaks, scores, or study plans. Reading is the point.
 
 Requires macOS 26.0 or later on Apple Silicon.
 
-1. Download `QuickHeadline-v0.2.0-macos.dmg` from
+1. Download `QuickHeadline-v0.3.0-macos.dmg` from
    [GitHub Releases](https://github.com/ethanlee-mac/QuickHeadline/releases/latest).
 2. Open the DMG and copy `QuickHeadline.app` to `~/Applications` or
    `Applications`.
@@ -274,7 +274,7 @@ macOS 메뉴바에 조용히 머무는 일본어·영어 읽기 앱입니다. �
 macOS 26.0 이상, Apple Silicon이 필요합니다.
 
 1. [GitHub Releases](https://github.com/ethanlee-mac/QuickHeadline/releases/latest)에서
-   `QuickHeadline-v0.2.0-macos.dmg`를 내려받습니다.
+   `QuickHeadline-v0.3.0-macos.dmg`를 내려받습니다.
 2. DMG를 열고 `QuickHeadline.app`을 `~/Applications` 또는 `Applications`로
    복사합니다.
 3. ad-hoc 서명만 되어 있고 공증되지 않아 첫 실행이 차단됩니다. **시스템 설정 →

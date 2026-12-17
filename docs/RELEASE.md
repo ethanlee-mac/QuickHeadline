@@ -1,8 +1,8 @@
 # 릴리스 준비 — macOS
 
-> 대상: QuickHeadline `0.2.0` (Apple Silicon, macOS 26+)
+> 대상: QuickHeadline `0.3.0` (Apple Silicon, macOS 26+)
 > 배포 채널: **GitHub Releases 또는 직접 설치만** — 앱 스토어 배포 금지 [HARD]
-> 현재 상태: **v0.2.0 게시 완료(2026-12-07)** — ad-hoc 서명 ZIP/DMG/체크섬,
+> 현재 상태: **v0.3.0 게시 완료(2026-12-17)** — ad-hoc 서명 ZIP/DMG/체크섬,
 > `github.com/ethanlee-mac/QuickHeadline` Releases. Developer ID 인증서가 없어
 > 공증은 보류한다. `v*.*.*` 태그 CI 릴리스가 정본이며, macOS arm64 러너
 > 용량 부족으로 큐에서 취소될 때는 §4의 로컬 대체 절차를 쓴다.
@@ -18,9 +18,9 @@ cd /Users/lee/Documents/Apps/QuickHeadline
 mkdir -p dist
 ditto -c -k --keepParent \
   build/Build/Products/Release/QuickHeadline.app \
-  dist/QuickHeadline-0.2.0-macos-arm64.zip
-shasum -a 256 dist/QuickHeadline-0.2.0-macos-arm64.zip \
-  > dist/QuickHeadline-0.2.0-macos-arm64.zip.sha256
+  dist/QuickHeadline-0.3.0-macos-arm64.zip
+shasum -a 256 dist/QuickHeadline-0.3.0-macos-arm64.zip \
+  > dist/QuickHeadline-0.3.0-macos-arm64.zip.sha256
 ```
 
 `dist/`는 로컬 산출물이며 Git에 커밋하지 않는다.
@@ -34,7 +34,7 @@ file build/Build/Products/Release/QuickHeadline.app/Contents/MacOS/QuickHeadline
 codesign -dv build/Build/Products/Release/QuickHeadline.app 2>&1 | grep -E 'Identifier|Signature|TeamIdentifier'
 ```
 
-기대값: `0.2.0`, `Mach-O 64-bit executable arm64`, `Signature=adhoc`,
+기대값: `0.3.0`, `Mach-O 64-bit executable arm64`, `Signature=adhoc`,
 `TeamIdentifier=not set`.
 
 ## 2. Developer ID 서명 (인증서 필요)
@@ -83,9 +83,9 @@ xcrun notarytool store-credentials QuickHeadlineNotary \
 
 ditto -c -k --keepParent \
   build/Build/Products/Release/QuickHeadline.app \
-  dist/QuickHeadline-0.2.0-macos-arm64.zip
+  dist/QuickHeadline-0.3.0-macos-arm64.zip
 
-xcrun notarytool submit dist/QuickHeadline-0.2.0-macos-arm64.zip \
+xcrun notarytool submit dist/QuickHeadline-0.3.0-macos-arm64.zip \
   --keychain-profile QuickHeadlineNotary --wait
 
 xcrun stapler staple build/Build/Products/Release/QuickHeadline.app
@@ -103,16 +103,16 @@ spctl -a -vvv -t install build/Build/Products/Release/QuickHeadline.app
 
 버전 규칙(1.0 이전):
 
-- 기능이 늘면 minor(`0.2.0`), 수정만 있으면 patch(`0.2.1`)를 올린다.
+- 기능이 늘면 minor(`0.3.0`), 수정만 있으면 patch(`0.3.1`)를 올린다.
 - `CURRENT_PROJECT_VERSION`은 릴리스마다 1씩 올린다.
 - 릴리스는 main 머지 후 태그로만 만든다(태그 푸시는 사용자 확인 후).
 - CHANGELOG의 `[Unreleased]`를 `[X.Y.Z] - 날짜`로 바꾸고 새 `[Unreleased]`를 연다.
 
 ```sh
 # 1) 버전 범프: project.yml MARKETING_VERSION / CURRENT_PROJECT_VERSION
-# 2) 릴리스 노트: release-notes/v0.2.0.md (없으면 자동 생성)
-git tag v0.2.0
-git push origin v0.2.0
+# 2) 릴리스 노트: release-notes/v0.3.0.md (없으면 자동 생성)
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 - 릴리스 본문은 `release-notes/<tag>.md`가 있으면 그 파일, 없으면
@@ -120,7 +120,7 @@ git push origin v0.2.0
   **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**(macOS 27 실측, 우클릭 →
   열기는 ad-hoc 앱에 나타나지 않음), 필수 Apple Translation 언어팩과 첫 실행
   게이트, Edge TTS 선택 사항, 랜딩 링크를 적는다.
-- 산출물: `QuickHeadline-v0.2.0-macos.zip`, `QuickHeadline-v0.2.0-macos.dmg`.
+- 산출물: `QuickHeadline-v0.3.0-macos.zip`, `QuickHeadline-v0.3.0-macos.dmg`.
 - Developer ID가 생기면 워크플로의 ad-hoc 서명 단계를 Developer ID +
   `notarytool` + `stapler`로 교체한다(2·3절 절차).
 - 앱은 `releases/latest`만 확인하고 인앱 설치하지 않는다
@@ -134,29 +134,29 @@ GitHub 호스티드 macOS arm64 러너는 용량이 부족하면 잡을 15분가
 만들어 릴리스만 직접 게시한다.
 
 ```sh
-git checkout v0.2.0
+git checkout v0.3.0
 ./Scripts/build.sh Release
 mkdir -p dist
 ditto -c -k --sequesterRsrc --keepParent \
   build/Build/Products/Release/QuickHeadline.app \
-  dist/QuickHeadline-v0.2.0-macos.zip
+  dist/QuickHeadline-v0.3.0-macos.zip
 STAGE="$(mktemp -d)"
 cp -R build/Build/Products/Release/QuickHeadline.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "QuickHeadline 0.2.0" -srcfolder "$STAGE" \
-  -ov -format UDZO dist/QuickHeadline-v0.2.0-macos.dmg
+hdiutil create -volname "QuickHeadline 0.3.0" -srcfolder "$STAGE" \
+  -ov -format UDZO dist/QuickHeadline-v0.3.0-macos.dmg
 rm -rf "$STAGE"
-shasum -a 256 dist/QuickHeadline-v0.2.0-macos.zip \
-  dist/QuickHeadline-v0.2.0-macos.dmg > dist/QuickHeadline-v0.2.0-macos.sha256
-gh release create v0.2.0 --verify-tag --title "QuickHeadline 0.2.0" \
-  --notes-file release-notes/v0.2.0.md \
-  dist/QuickHeadline-v0.2.0-macos.zip \
-  dist/QuickHeadline-v0.2.0-macos.dmg \
-  dist/QuickHeadline-v0.2.0-macos.sha256
+shasum -a 256 dist/QuickHeadline-v0.3.0-macos.zip \
+  dist/QuickHeadline-v0.3.0-macos.dmg > dist/QuickHeadline-v0.3.0-macos.sha256
+gh release create v0.3.0 --verify-tag --title "QuickHeadline 0.3.0" \
+  --notes-file release-notes/v0.3.0.md \
+  dist/QuickHeadline-v0.3.0-macos.zip \
+  dist/QuickHeadline-v0.3.0-macos.dmg \
+  dist/QuickHeadline-v0.3.0-macos.sha256
 ```
 
 이미 게시된 릴리스에 파일만 다시 올릴 때는
-`gh release upload v0.2.0 <asset> --clobber`를 쓴다.
+`gh release upload v0.3.0 <asset> --clobber`를 쓴다.
 
 ## 5. 스모크 체크리스트
 
