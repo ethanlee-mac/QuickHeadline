@@ -171,12 +171,15 @@ struct QNPrimaryButtonStyle: ButtonStyle {
 }
 
 struct QNSecondaryButtonStyle: ButtonStyle {
+    var fullWidth: Bool = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(QNFont.body(14).weight(.medium))
             .foregroundStyle(QNColor.text)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
             .background(
                 RoundedRectangle(cornerRadius: QN.rMD, style: .continuous)
                     .fill(configuration.isPressed ? QNColor.surface3 : QNColor.surface2)

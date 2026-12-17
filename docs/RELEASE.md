@@ -3,9 +3,11 @@
 > 대상: QuickHeadline `0.2.0` (Apple Silicon, macOS 26+)
 > 배포 채널: **GitHub Releases 또는 직접 설치만** — 앱 스토어 배포 금지 [HARD]
 > 현재 상태: **v0.2.0 게시 완료(2026-12-07)** — ad-hoc 서명 ZIP/DMG/체크섬,
-> `github.com/BoraSarang/QuickHeadline` Releases. Developer ID 인증서가 없어
+> `github.com/ethanlee-mac/QuickHeadline` Releases. Developer ID 인증서가 없어
 > 공증은 보류한다. `v*.*.*` 태그 CI 릴리스가 정본이며, macOS arm64 러너
 > 용량 부족으로 큐에서 취소될 때는 §4의 로컬 대체 절차를 쓴다.
+> 랜딩: `site/index.html` → GitHub Pages `https://ethanlee-mac.github.io/QuickHeadline/` (공개는 사용자 확인 후).
+> 첫 실행 요구 사항: macOS 26+ / Apple Silicon, Apple Translation 일본어·영어→한국어 언어팩(첫 실행 게이트에서 다운로드, 준비 전 앱 잠금).
 
 ## 1. 현재 가능한 산출물
 
@@ -115,7 +117,9 @@ git push origin v0.2.0
 
 - 릴리스 본문은 `release-notes/<tag>.md`가 있으면 그 파일, 없으면
   `--generate-notes`. 노트에는 macOS 26+ / Apple Silicon, 첫 실행
-  **우클릭 → 열기**, Edge TTS 선택 사항을 적는다.
+  **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**(macOS 27 실측, 우클릭 →
+  열기는 ad-hoc 앱에 나타나지 않음), 필수 Apple Translation 언어팩과 첫 실행
+  게이트, Edge TTS 선택 사항, 랜딩 링크를 적는다.
 - 산출물: `QuickHeadline-v0.2.0-macos.zip`, `QuickHeadline-v0.2.0-macos.dmg`.
 - Developer ID가 생기면 워크플로의 ad-hoc 서명 단계를 Developer ID +
   `notarytool` + `stapler`로 교체한다(2·3절 절차).

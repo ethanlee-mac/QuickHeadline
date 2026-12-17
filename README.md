@@ -2,14 +2,38 @@
 
 A quiet Japanese and English reading companion for the macOS menu bar. Every so
 often, one public story appears as a headline card in the corner of your screen.
-The original is the default: Japanese stories show furigana, English stories stay
-in English. Readings, key words, and Korean meanings are a help mode you can turn
-on per language or expand inside the reader. The card is read aloud once, then
+Help is on by default: Japanese stories show furigana, Korean readings, and
+meanings; English stories show key words and meanings. Each layer can be turned
+off per language or collapsed in the reader. The card is read aloud once, then
 slips away. Open it if you are curious; let it pass if you are not.
 
 No notifications, badges, streaks, scores, or study plans. Reading is the point.
 
+[Website](https://ethanlee-mac.github.io/QuickHeadline/) ·
+[Download](https://github.com/ethanlee-mac/QuickHeadline/releases/latest)
+
 > 한국어 문서는 아래에 이어집니다. [Jump to Korean](#한국어)
+
+## Install
+
+Requires macOS 26.0 or later on Apple Silicon.
+
+1. Download `QuickHeadline-v0.2.0-macos.dmg` from
+   [GitHub Releases](https://github.com/ethanlee-mac/QuickHeadline/releases/latest).
+2. Open the DMG and copy `QuickHeadline.app` to `~/Applications` or
+   `Applications`.
+3. The app is ad-hoc signed and not notarized, so macOS blocks the first launch.
+   Open **System Settings → Privacy & Security**, scroll down to Security, and
+   click **Open Anyway** (macOS 27; the old right-click → Open shortcut is not
+   offered for ad-hoc apps).
+4. On first launch QuickHeadline opens a setup screen for the required **Apple
+   Translation language packs** (Japanese → Korean and English → Korean). Click
+   **Download** and complete the macOS download sheet. The app stays locked
+   until the packs are ready. You can also install them in **System Settings →
+   General → Language & Region → Translation**.
+5. Start reading. If you prefer a remote or local model instead of Apple
+   Translation, add it under Settings → Language → Providers; languages routed
+   to another provider do not need Apple language packs.
 
 ## The loop
 
@@ -26,10 +50,10 @@ No notifications, badges, streaks, scores, or study plans. Reading is the point.
 3. Hovering pauses the hold timer. After 12 seconds (configurable) the card
    slides away. Nothing is sent to Notification Center.
 4. Clicking the card opens the story in the main window. The original body
-   appears immediately. Tap **Show help** to expand sentence readings and
-   meanings, or tap a single word for its reading and meaning. Sentences can be
-   replayed; the reader scrolls to follow the sentence being spoken, and the
-   word being read is underlined in gold.
+   appears immediately, with sentence readings and meanings shown by default.
+   Tap **Hide help** to collapse them, or tap a single word for its reading and
+   meaning. Sentences can be replayed; the reader scrolls to follow the sentence
+   being spoken, and the word being read is underlined in gold.
 5. The Character book shows unique-character coverage against the 5% meter for
    Japanese. English reading does not use the character book or furigana.
 
@@ -41,10 +65,10 @@ stories are never deleted just because you have not read them.
 
 - Two content languages, one library. Switch between 日本語 and English in the
   sidebar; each language keeps its own sources, categories, and reading state.
-- Original first, help on demand. Japanese defaults to original + furigana;
-  English defaults to the original only. Readings, key words, and meanings can
-  be enabled per language or expanded with **Show help** in the reader. The
-  three-line card remains available as a help mode.
+- Help on by default, original always visible. Japanese shows furigana, Korean
+  readings, and meanings; English shows key words and meanings. Each layer can
+  be turned off per language, and **Hide help** collapses them in the reader.
+  The three-line card is the default.
 - Japanese readings come from a kana → Hangul table: long vowels as `-`,
   geminated consonants as a final consonant, `ん` as `ㄴ`, and particles `は`/`を`
   as `와`/`오`. Furigana is rendered with Core Text ruby annotations.
@@ -116,6 +140,8 @@ of the tab you are reading.
 ## Requirements
 
 - macOS 26.0 or later (Apple Silicon)
+- Apple Translation language packs for Japanese → Korean and English → Korean
+  when using the default Apple Translation provider (downloaded on first launch)
 - Xcode 27 or later with the macOS 26 SDK
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 - Optional: [`edge-tts`](https://github.com/rany2/edge-tts)
@@ -191,11 +217,13 @@ and migrates the old `qn.*` defaults, leaving the originals in place.
 - **Speech**: Edge TTS sends the sentence text to Microsoft's Edge TTS service
   through the local `edge-tts` CLI and caches the returned MP3 on this Mac. If
   Edge TTS is disabled or unavailable, the system voice speaks locally.
-- **Translation**: defaults to the on-device model. The Japanese/English ↔ Korean
-  language packs may need to be downloaded in System Settings. If you add an
-  Ollama or OpenAI-compatible provider, the text you translate is sent to that
-  server; API keys are stored only on this Mac in
-  `Application Support/QuickHeadline/secrets.json` (0600).
+- **Translation**: defaults to the on-device Apple Translation model. The
+  Japanese/English ↔ Korean language packs are required: the first-run setup
+  screen downloads them and keeps the app locked until they are ready. Without
+  an Apple pack, the app explains how to download it or switch providers instead
+  of silently failing. If you add an Ollama or OpenAI-compatible provider, the
+  text you translate is sent to that server; API keys are stored only on this
+  Mac in `Application Support/QuickHeadline/secrets.json` (0600).
 
 ## Collection policy
 
@@ -231,12 +259,34 @@ Releases or a direct install only.
 ## 한국어
 
 macOS 메뉴바에 조용히 머무는 일본어·영어 읽기 앱입니다. 정해진 간격마다 공개
-글 하나가 화면 구석에 **헤드라인 카드**로 나타납니다. 기본은 원문입니다.
-일본어 글은 후리가나까지, 영어 글은 원문 그대로 보여줍니다. 한국어 발음·핵심
-단어·뜻은 언어별 설정으로 켜거나 리더에서 **도움 보기**로 펼칩니다. 한 번
-읽어준 뒤 사라집니다. 궁금하면 열고, 아니면 흘려보내면 됩니다.
+글 하나가 화면 구석에 **헤드라인 카드**로 나타납니다. 원문과 함께 일본어 글은
+후리가나·한국어 발음·뜻을, 영어 글은 핵심 단어·뜻을 기본으로 보여줍니다.
+언어별 설정에서 끄거나 리더의 **도움 보기**로 접을 수 있습니다. 한 번 읽어준 뒤
+사라집니다. 궁금하면 열고, 아니면 흘려보내면 됩니다.
 
 알림 센터, 배지, 스트릭, 점수, 강제 알림은 없습니다. 읽는 것 자체가 목적입니다.
+
+[웹사이트](https://ethanlee-mac.github.io/QuickHeadline/) ·
+[다운로드](https://github.com/ethanlee-mac/QuickHeadline/releases/latest)
+
+### 설치
+
+macOS 26.0 이상, Apple Silicon이 필요합니다.
+
+1. [GitHub Releases](https://github.com/ethanlee-mac/QuickHeadline/releases/latest)에서
+   `QuickHeadline-v0.2.0-macos.dmg`를 내려받습니다.
+2. DMG를 열고 `QuickHeadline.app`을 `~/Applications` 또는 `Applications`로
+   복사합니다.
+3. ad-hoc 서명만 되어 있고 공증되지 않아 첫 실행이 차단됩니다. **시스템 설정 →
+   개인정보 보호 및 보안** 아래 보안 섹션의 **그래도 열기**를 누릅니다(macOS 27
+   기준. ad-hoc 앱에는 예전 방식인 우클릭 → 열기가 나타나지 않습니다).
+4. 첫 실행에서 필요한 **Apple 번역 언어팩**(일본어 → 한국어, 영어 → 한국어)을
+   준비하는 화면이 열립니다. **다운로드**를 누르고 macOS 다운로드 창을
+   마칩니다. 언어팩이 준비되기 전까지 앱은 잠겨 있습니다. **시스템 설정 → 일반 →
+   언어 및 지역 → 번역**에서 직접 받아도 됩니다.
+5. 준비가 끝나면 바로 읽을 수 있습니다. Apple 번역 대신 로컬·원격 모델을 쓰려면
+   설정 → 언어 → 프로바이더에서 추가하세요. 다른 프로바이더로 지정한 언어는 Apple
+   언어팩이 필요 없습니다.
 
 ### 흐름
 
@@ -251,8 +301,8 @@ macOS 메뉴바에 조용히 머무는 일본어·영어 읽기 앱입니다. �
 3. 마우스를 올리면 유지 시간이 멈춥니다. 12초(설정 가능) 뒤 카드가 슬라이드로
    사라집니다. 알림 센터에는 아무것도 남지 않습니다.
 4. 카드를 클릭하면 메인 창에서 본문을 엽니다. **원문 본문이 바로 보입니다.**
-   상단의 **도움 보기**를 누르면 문장별 발음과 뜻이 펼쳐지고, 단어를 누르면 그
-   단어만 발음과 뜻을 확인할 수 있습니다. 문장을 다시 재생할 수 있으며, 읽어
+   기본으로 문장별 발음과 뜻이 함께 펼쳐지고, 상단의 **도움 접기**로 접을 수
+   있습니다. 단어를 누르면 그 단어만 발음과 뜻을 확인할 수 있습니다. 문장을 다시 재생할 수 있으며, 읽어
    주는 문장으로 화면이 자동 스크롤되고 지금 읽는 단어에는 금색 밑줄이 따라옵니다.
 5. 글자 도감은 일본어 전용입니다. 고유 글자 커버리지를 5% 미터로 확인합니다.
    5%는 성공이지 결승선이 아닙니다.
@@ -264,9 +314,9 @@ macOS 메뉴바에 조용히 머무는 일본어·영어 읽기 앱입니다. �
 
 - 두 콘텐츠 언어를 한 앱에서 씁니다. 사이드바에서 `日本語`와 `English`를
   전환하며, 언어별로 소스·카테고리·읽기 상태를 따로 관리합니다.
-- 원문이 먼저, 도움은 필요할 때. 일본어는 원문+후리가나, 영어는 원문만
-  기본입니다. 발음·핵심 단어·뜻은 언어별 설정으로 켜거나 리더의 **도움 보기**로
-  펼칩니다. 3줄 카드는 도움 모드로 남아 있습니다.
+- 도움 표시는 기본이 모두 켜짐. 일본어는 후리가나·한국어 발음·뜻, 영어는
+  핵심 단어·뜻을 함께 보여줍니다. 언어별 설정에서 끄거나 리더의 **도움 보기**로
+  접고 펼칠 수 있습니다. 3줄 카드가 기본 표시입니다.
 - 일본어 발음은 가나 → 한글 대응표로 만듭니다. 장음은 `-`, 촉음은 받침, `ん`은
   `ㄴ`, 조사 `は`/`を`는 `와`/`오`로 표기합니다. 후리가나는 Core Text 루비
   주석으로 렌더링합니다.
@@ -335,6 +385,8 @@ Apple 온디바이스 모델입니다. 같은 페이지의 프로바이더 목�
 ### 요구 사항
 
 - macOS 26.0 이상 (Apple Silicon)
+- 기본 Apple Translation을 쓸 때 일본어 → 한국어·영어 → 한국어 번역 언어팩
+  (첫 실행에서 다운로드)
 - macOS 26 SDK가 포함된 Xcode 27 이상
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 - 선택: [`edge-tts`](https://github.com/rany2/edge-tts)
@@ -398,9 +450,11 @@ python3 Scripts/make-strings.py
 - **음성**: Edge TTS는 문장 텍스트를 로컬 `edge-tts` CLI를 통해 Microsoft의
   Edge TTS 서비스로 보내고, 받은 MP3를 이 Mac에 캐시합니다. Edge TTS를 끄거나
   사용할 수 없으면 시스템 음성으로 로컬 재생합니다.
-- **번역**: 기본값은 온디바이스 모델입니다. 일본어/영어 ↔ 한국어 언어팩은 시스템
-  설정에서 내려받아야 할 수 있습니다. Ollama나 OpenAI 호환 프로바이더를 추가하면
-  번역할 텍스트가 해당 서버로 전송됩니다. API 키는 이 Mac의
+- **번역**: 기본값은 Apple Translation 온디바이스 모델입니다. 일본어/영어 ↔
+  한국어 언어팩은 필수이며, 첫 실행 준비 화면에서 내려받고 준비되기 전까지 앱을
+  잠급니다. 언어팩이 없을 때는 조용히 실패하지 않고 다운로드나 프로바이더 전환을
+  안내합니다. Ollama나 OpenAI 호환 프로바이더를 추가하면 번역할 텍스트가 해당
+  서버로 전송됩니다. API 키는 이 Mac의
   `Application Support/QuickHeadline/secrets.json`(0600)에만 저장합니다.
 
 ### 수집 정책

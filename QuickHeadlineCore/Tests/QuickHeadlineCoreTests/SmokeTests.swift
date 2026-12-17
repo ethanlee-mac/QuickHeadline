@@ -137,27 +137,34 @@ final class AppSettingsTests: XCTestCase {
 
     func testRecommendedDisplayDefaults() {
         let settings = AppSettings.default
-        XCTAssertEqual(settings.japaneseDisplay, LanguageDisplay(showFurigana: true))
-        XCTAssertEqual(settings.englishDisplay, LanguageDisplay())
+        XCTAssertEqual(
+            settings.japaneseDisplay,
+            LanguageDisplay(showFurigana: true, showPronunciation: true, showMeaning: true)
+        )
+        XCTAssertEqual(
+            settings.englishDisplay,
+            LanguageDisplay(showMeaning: true, showGlossary: true)
+        )
         XCTAssertTrue(settings.display(for: .japanese).showFurigana)
-        XCTAssertFalse(settings.display(for: .japanese).showMeaning)
-        XCTAssertFalse(settings.display(for: .english).showGlossary)
-        XCTAssertFalse(settings.display(for: .english).showMeaning)
+        XCTAssertTrue(settings.display(for: .japanese).showPronunciation)
+        XCTAssertTrue(settings.display(for: .japanese).showMeaning)
+        XCTAssertTrue(settings.display(for: .english).showGlossary)
+        XCTAssertTrue(settings.display(for: .english).showMeaning)
     }
 
     func testDisplayPerLanguageIsIndependent() {
         var settings = AppSettings.default
         var japanese = settings.display(for: .japanese)
-        japanese.showMeaning = true
+        japanese.showMeaning = false
         settings.setDisplay(japanese, for: .japanese)
         var english = settings.display(for: .english)
-        english.showGlossary = true
+        english.showGlossary = false
         settings.setDisplay(english, for: .english)
 
-        XCTAssertTrue(settings.japaneseDisplay.showMeaning)
-        XCTAssertFalse(settings.japaneseDisplay.showGlossary)
-        XCTAssertTrue(settings.englishDisplay.showGlossary)
-        XCTAssertFalse(settings.englishDisplay.showMeaning)
+        XCTAssertFalse(settings.japaneseDisplay.showMeaning)
+        XCTAssertTrue(settings.japaneseDisplay.showGlossary)
+        XCTAssertFalse(settings.englishDisplay.showGlossary)
+        XCTAssertTrue(settings.englishDisplay.showMeaning)
     }
 }
 

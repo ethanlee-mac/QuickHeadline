@@ -231,6 +231,12 @@ public struct TranslationProviderSettings: Codable, Equatable, Sendable {
         return provider(for: language)?.model ?? ""
     }
 
+    /// 현재 라우팅에서 Apple Translation 언어팩이 필요한 언어만 추린다.
+    /// 첫 실행 게이트와 번역 호출이 이 목록을 기준으로 판단한다.
+    public func appleRoutedLanguages(in languages: [ContentLanguage]) -> [ContentLanguage] {
+        languages.filter { effectiveProvider(for: $0)?.type == .appleFM }
+    }
+
     /// 원격 번역이 실패했을 때 쓸 Apple 폴백. 이미 Apple이면 nil.
     public func appleFallback(for language: ContentLanguage) -> TranslationProvider? {
         guard effectiveProvider(for: language)?.type != .appleFM,

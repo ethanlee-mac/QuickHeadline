@@ -57,7 +57,84 @@ public enum EdgeTTS {
         return URL(fileURLWithPath: hit)
     }
 
-    public static var isInstalled: Bool { binaryPath() != nil }
+    /// 활성 Xcode Command Line Tools 경로. `xcode-select -p`가 실패하면 nil.
+    /// SwiftUI 본문에서 자주 불리므로 프로세스는 한 번만 실행한다.
+    public static let developerToolsDirectory: String? = {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/xcode-select")
+        process.arguments = ["-p"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return nil
+        }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+        let path = String(data: data, encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return path.isEmpty ? nil : path
+    }()
+
+    /// `/usr/bin/python3`는 Command Line Tools가 없을 때 실행하면
+    /// 개발자 도구 설치 창을 띄우는 shim이다. 이런 인터프리터는 쓰지 않는다.
+    public static func isCommandLineToolsShim(
+        _ path: String,
+        developerDirectory: String? = EdgeTTS.developerToolsDirectory
+    ) -> Bool {
+        let resolved = URL(fileURLWithPath: path)
+            .standardized
+            .resolvingSymlinksInPath()
+            .path
+        guard resolved.hasPrefix("/usr/bin/python") else { return false }
+        if let directory = developerDirectory, !directory.isEmpty,
+           FileManager.default.fileExists(atPath: directory) {
+            return false
+        }
+        return true
+    }
+
+    /// 스크립트 첫 줄 shebang의 절대 인터프리터 경로. `#!/usr/bin/env`면 nil.
+    public static func shebangInterpreter(of url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: 256),
+              let firstLine = String(data: data, encoding: .utf8)?
+                .split(separator: "\n", maxSplits: 1).first,
+              firstLine.hasPrefix("#!") else {
+            return nil
+        }
+        let command = firstLine.dropFirst(2).trimmingCharacters(in: .whitespaces)
+        let parts = command.split(separator: " ").map(String.init)
+        guard let first = parts.first else { return nil }
+        if first == "/usr/bin/env" || URL(fileURLWithPath: first).lastPathComponent == "env" {
+            return nil
+        }
+        return first.hasPrefix("/") ? first : nil
+    }
+
+    /// 실행하면 개발자 도구 설치 창이 뜨는 shim 인터프리터를 쓰는지.
+    public static func usesShimInterpreter(_ binary: URL) -> Bool {
+        if let interpreter = shebangInterpreter(of: binary) {
+            return isCommandLineToolsShim(interpreter)
+        }
+        return false
+    }
+
+    public static var isInstalled: Bool {
+        guard let binary = binaryPath() else { return false }
+        // shebang이 shim을 직접 가리키면 CLI 실행 자체가 설치 창을 띄운다.
+        if let interpreter = shebangInterpreter(of: binary) {
+            return !isCommandLineToolsShim(interpreter)
+                && FileManager.default.isExecutableFile(atPath: interpreter)
+        }
+        // `#!/usr/bin/env python3`처럼 PATH를 타면 shim이 아닌 인터프리터를
+        // 찾을 수 있을 때만(같은 모듈이 설치된 pythonPath) 실행한다.
+        return pythonPath() != nil
+    }
 
     /// 번들에 포함한 단어 타이밍 헬퍼. 없으면 문장 단위 하이라이트만 쓴다.
     public static func helperPath() -> URL? {
@@ -66,28 +143,30 @@ public enum EdgeTTS {
 
     /// edge-tts CLI의 shebang에서 같은 모듈이 설치된 인터프리터를 찾는다.
     /// shebang이 `/usr/bin/env`면 PATH 해석이 필요하므로 건너뛰고 형제 경로를 본다.
+    /// Command Line Tools shim(`/usr/bin/python3`)은 건너뛴다.
     public static func pythonPath() -> URL? {
-        if let binary = binaryPath(),
-           let handle = try? FileHandle(forReadingFrom: binary) {
-            defer { try? handle.close() }
-            if let data = try? handle.read(upToCount: 256),
-               let firstLine = String(data: data, encoding: .utf8)?
-                .split(separator: "\n", maxSplits: 1).first,
-               firstLine.hasPrefix("#!") {
-                let command = firstLine.dropFirst(2)
-                    .trimmingCharacters(in: .whitespaces)
-                if !command.contains("env") {
-                    let interpreter = command.split(separator: " ").last.map(String.init) ?? command
-                    if FileManager.default.isExecutableFile(atPath: interpreter) {
-                        return URL(fileURLWithPath: interpreter)
-                    }
-                }
-            }
+        pythonPath(
+            binary: binaryPath(),
+            developerDirectory: developerToolsDirectory
+        )
+    }
+
+    /// 테스트에서 shim 판정을 주입하기 위한 오버로드.
+    public static func pythonPath(
+        binary: URL?,
+        developerDirectory: String?
+    ) -> URL? {
+        if let binary,
+           let interpreter = shebangInterpreter(of: binary),
+           FileManager.default.isExecutableFile(atPath: interpreter),
+           !isCommandLineToolsShim(interpreter, developerDirectory: developerDirectory) {
+            return URL(fileURLWithPath: interpreter)
         }
-        guard let directory = binaryPath()?.deletingLastPathComponent() else { return nil }
+        guard let directory = binary?.deletingLastPathComponent() else { return nil }
         for name in ["python3", "python"] {
             let candidate = directory.appendingPathComponent(name)
-            if FileManager.default.isExecutableFile(atPath: candidate.path) {
+            if FileManager.default.isExecutableFile(atPath: candidate.path),
+               !isCommandLineToolsShim(candidate.path, developerDirectory: developerDirectory) {
                 return candidate
             }
         }
@@ -410,7 +489,7 @@ public actor EdgeTTSClient {
         ratePercent: Int,
         output: URL
     ) async -> EdgeTTSError? {
-        guard let binary = EdgeTTS.binaryPath() else { return .notInstalled }
+        guard EdgeTTS.isInstalled, let binary = EdgeTTS.binaryPath() else { return .notInstalled }
         let result = await execute(
             binary,
             arguments: EdgeTTS.arguments(
