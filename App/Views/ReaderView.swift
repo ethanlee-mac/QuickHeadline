@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import AVFoundation
+import Translation
 import QuickHeadlineCore
 
 struct ReaderView: View {
@@ -26,6 +27,11 @@ struct ReaderView: View {
     @State private var loadingRetranslateModels = false
     /// 프로바이더를 빠르게 바꿀 때 늦게 도착한 모델 목록이 새 선택을 덮지 않게 한다.
     @State private var retranslateModelRequest = 0
+    /// 리더 안에서 바로 Apple 번역 언어팩 다운로드를 요청하기 위한 상태.
+    @State private var packConfiguration: TranslationSession.Configuration?
+    @State private var packRequestLanguage: ContentLanguage?
+    @State private var packDownloading = false
+    @State private var packNotice: String?
 
     private var live: Article {
         model.article(with: article.id) ?? article
@@ -209,6 +215,7 @@ struct ReaderView: View {
         .animation(.easeOut(duration: 0.18), value: selectedToken?.id)
         .onAppear {
             model.noteReaderAppeared(live.id)
+            Task { await model.refreshTranslationSetup() }
             if wantsBodyHelp { model.prepareBodyTranslation(live.id) }
         }
         .onChange(of: helpOverride) { _, override in
@@ -233,6 +240,9 @@ struct ReaderView: View {
         }
         .task(id: live.id) {
             loadIdioms()
+        }
+        .translationTask(packConfiguration) { session in
+            await runPackDownload(session: session)
         }
     }
 
@@ -450,29 +460,101 @@ struct ReaderView: View {
         .accessibilityLabel(L("본문을 번역하고 있어요"))
     }
 
+    /// 이 글의 언어 라우팅이 Apple Translation인지.
+    private var liveUsesAppleTranslation: Bool {
+        model.translationProvider(for: live.language)?.type == .appleFM
+    }
+
+    private var livePackState: TranslationPackState? {
+        model.translationPackState(for: live.language)
+    }
+
+    /// Apple 라우트인데 언어팩이 아직 준비되지 않았는지. (확인 중 nil은 제외)
+    private var liveApplePackMissing: Bool {
+        guard liveUsesAppleTranslation else { return false }
+        return livePackState == .needsDownload || livePackState == .unsupported
+    }
+
+    private func packStateNotice(_ state: TranslationPackState?) -> String {
+        switch state {
+        case .needsDownload:
+            return L("Apple 번역 언어팩을 먼저 받아야 해요. 아래에서 바로 받을 수 있어요.")
+        case .unsupported:
+            return L("이 기기에서는 Apple 번역 언어팩을 쓸 수 없어요. 다른 번역 프로바이더를 선택해 주세요.")
+        case .installed, .none:
+            return L("Apple 번역 언어팩을 먼저 받아야 해요. 설정 > 번역 언어팩에서 받을 수 있어요.")
+        }
+    }
+
+    /// 다운로드 진행/실패 안내. 성공하면 nil로 지운다.
+    @ViewBuilder
+    private var packProgressOrNotice: some View {
+        if packDownloading {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini).scaleEffect(0.7)
+                Text(L("언어팩을 다운로드하고 있어요"))
+                    .font(QNFont.caption(10))
+                    .foregroundStyle(QNColor.faint)
+            }
+        } else if let packNotice {
+            Text(packNotice)
+                .font(QNFont.caption(10))
+                .foregroundStyle(QNColor.gold)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     /// 번역이 실패해 뜻이 비어 있을 때. 스피너를 계속 보여 주면 멈춘 것처럼
     /// 보이므로 실패를 분명히 밝히고 재시도 버튼을 제공한다.
+    /// Apple 언어팩 미설치가 원인이면 재시도 대신 다운로드·게이트 안내를 보여 준다.
     private var helpFailed: some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 12))
                 .foregroundStyle(QNColor.gold)
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("본문 번역에 실패했어요"))
+                Text(liveApplePackMissing
+                     ? L("Apple 번역 언어팩이 필요해요")
+                     : L("본문 번역에 실패했어요"))
                     .font(QNFont.caption(11.5).weight(.semibold))
                     .foregroundStyle(QNColor.textSoft)
-                Text(model.translationNotice
-                     ?? L("네트워크와 번역 서버 상태를 확인한 뒤 다시 시도해 주세요."))
+                Text(liveApplePackMissing
+                     ? (model.translationNotice ?? packStateNotice(livePackState))
+                     : (model.translationNotice
+                        ?? L("네트워크와 번역 서버 상태를 확인한 뒤 다시 시도해 주세요.")))
                     .font(QNFont.caption(10.5))
                     .foregroundStyle(QNColor.faint)
+                if liveApplePackMissing {
+                    packProgressOrNotice
+                }
             }
             Spacer(minLength: 0)
-            Button(L("다시 시도")) {
-                model.retryBodyTranslation(live.id)
+            if liveApplePackMissing {
+                if livePackState == .needsDownload {
+                    Button(L("언어팩 받기")) {
+                        startPackDownload(live.language)
+                    }
+                    .buttonStyle(.plain)
+                    .font(QNFont.caption(11).weight(.semibold))
+                    .foregroundStyle(QNColor.accent)
+                    .disabled(packDownloading)
+                } else {
+                    Button(L("설정")) {
+                        model.settingsPage = .language
+                        openSettings()
+                    }
+                    .buttonStyle(.plain)
+                    .font(QNFont.caption(11).weight(.semibold))
+                    .foregroundStyle(QNColor.accent)
+                }
+            } else {
+                Button(L("다시 시도")) {
+                    model.retryBodyTranslation(live.id)
+                }
+                .buttonStyle(.plain)
+                .font(QNFont.caption(11).weight(.semibold))
+                .foregroundStyle(QNColor.accent)
             }
-            .buttonStyle(.plain)
-            .font(QNFont.caption(11).weight(.semibold))
-            .foregroundStyle(QNColor.accent)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -481,7 +563,9 @@ struct ReaderView: View {
                 .fill(QNColor.gold.opacity(0.07))
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(L("본문 번역에 실패했어요. 다시 시도"))
+        .accessibilityLabel(liveApplePackMissing
+                            ? L("Apple 번역 언어팩이 필요해요. 언어팩 받기")
+                            : L("본문 번역에 실패했어요. 다시 시도"))
     }
 
     private var translationNotice: some View {
@@ -489,19 +573,30 @@ struct ReaderView: View {
             Image(systemName: "character.book.closed")
                 .font(.system(size: 11))
                 .foregroundStyle(QNColor.gold)
-            Text(live.language == .japanese
-                 ? L("뜻 번역을 사용할 수 없어요. 시스템 설정에서 일본어↔한국어 번역을 설치해 주세요.")
-                 : L("뜻 번역을 사용할 수 없어요. 시스템 설정에서 영어↔한국어 번역을 설치해 주세요."))
+            Text(liveApplePackMissing
+                 ? packStateNotice(livePackState)
+                 : (model.translationNotice
+                    ?? L("뜻 번역을 사용할 수 없어요. 설정에서 번역 프로바이더와 언어팩 상태를 확인해 주세요.")))
                 .font(QNFont.caption(11.5))
                 .foregroundStyle(QNColor.textSoft)
             Spacer()
-            Button(L("설정")) {
-                model.settingsPage = .reading
-                openSettings()
+            if livePackState == .needsDownload {
+                Button(L("언어팩 받기")) {
+                    startPackDownload(live.language)
+                }
+                .buttonStyle(.plain)
+                .font(QNFont.caption(11).weight(.semibold))
+                .foregroundStyle(QNColor.accent)
+                .disabled(packDownloading)
+            } else {
+                Button(L("설정")) {
+                    model.settingsPage = .language
+                    openSettings()
+                }
+                .buttonStyle(.plain)
+                .font(QNFont.caption(11).weight(.semibold))
+                .foregroundStyle(QNColor.accent)
             }
-            .buttonStyle(.plain)
-            .font(QNFont.caption(11).weight(.semibold))
-            .foregroundStyle(QNColor.accent)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -607,6 +702,27 @@ struct ReaderView: View {
 
     /// 이 글만 다른 번역 프로바이더·모델로 다시 번역한다. 설정의 언어별
     /// 경로는 건드리지 않고, 결과는 기존 제목·문장 캐시에 덮어쓴다.
+    /// 비활성 사유(준비 중 / 프로바이더 없음 / Apple 언어팩 필요)를 툴팁에 표시한다.
+    private var retranslateDisabled: Bool {
+        model.isPreparingArticle(live.id)
+            || model.translationProviders.enabledProviders.isEmpty
+    }
+
+    private var retranslateHelp: String {
+        if model.isPreparingArticle(live.id) {
+            return L("번역을 준비하고 있어요. 잠시만 기다려 주세요.")
+        }
+        if model.translationProviders.enabledProviders.isEmpty {
+            return L("사용할 수 있는 번역 프로바이더가 없어요. 설정에서 프로바이더를 추가해 주세요.")
+        }
+        if liveApplePackMissing {
+            return livePackState == .unsupported
+                ? L("이 기기에서는 Apple 번역 언어팩을 쓸 수 없어요. 다른 번역 프로바이더를 선택해 주세요.")
+                : L("Apple 번역 언어팩을 먼저 받아야 해요. 눌러서 언어팩을 받아 주세요.")
+        }
+        return L("다른 프로바이더·모델로 이 글을 다시 번역")
+    }
+
     private var retranslateButton: some View {
         Button {
             openRetranslate()
@@ -623,14 +739,18 @@ struct ReaderView: View {
             .background(Capsule().fill(QNColor.surface2))
         }
         .buttonStyle(.plain)
-        .disabled(
-            model.isPreparingArticle(live.id)
-                || model.translationProviders.enabledProviders.isEmpty
-        )
-        .help(L("다른 프로바이더·모델로 이 글을 다시 번역"))
+        .disabled(retranslateDisabled)
+        .help(retranslateHelp)
         .popover(isPresented: $showingRetranslate, arrowEdge: .bottom) {
             retranslateForm
         }
+    }
+
+    /// 팝오버에서 고른 프로바이더가 Apple Translation인데 언어팩이 준비되지 않은 상태.
+    private var retranslatePackMissing: Bool {
+        guard retranslateProvider?.type == .appleFM else { return false }
+        let state = model.translationPackState(for: live.language)
+        return state == .needsDownload || state == .unsupported
     }
 
     private var retranslateForm: some View {
@@ -643,6 +763,10 @@ struct ReaderView: View {
                 .font(QNFont.caption(10.5))
                 .foregroundStyle(QNColor.faint)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if retranslatePackMissing {
+                retranslatePackPrompt
+            }
 
             Picker(L("프로바이더"), selection: $retranslateProviderID) {
                 ForEach(model.translationProviders.enabledProviders) { provider in
@@ -689,12 +813,96 @@ struct ReaderView: View {
                     )
                 }
                 .buttonStyle(QNPrimaryButtonStyle())
-                .disabled(retranslateProviderID.isEmpty)
+                .disabled(retranslateProviderID.isEmpty || retranslatePackMissing)
                 .keyboardShortcut(.defaultAction)
             }
         }
         .padding(16)
         .frame(width: 300)
+    }
+
+    /// `다시 번역` 팝오버에서 Apple 언어팩 다운로드를 바로 안내한다.
+    private var retranslatePackPrompt: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(QNColor.gold)
+                Text(packStateNotice(livePackState))
+                    .font(QNFont.caption(10.5))
+                    .foregroundStyle(QNColor.textSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if livePackState == .needsDownload {
+                Button(L("언어팩 받기")) {
+                    startPackDownload(live.language)
+                }
+                .buttonStyle(QNSecondaryButtonStyle())
+                .disabled(packDownloading)
+            } else if livePackState == .unsupported {
+                Button(L("설정에서 프로바이더 바꾸기")) {
+                    showingRetranslate = false
+                    model.settingsPage = .language
+                    openSettings()
+                }
+                .buttonStyle(QNSecondaryButtonStyle())
+            }
+            packProgressOrNotice
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: QN.rSM, style: .continuous)
+                .fill(QNColor.gold.opacity(0.08))
+        )
+    }
+
+    private func startPackDownload(_ language: ContentLanguage) {
+        packNotice = nil
+        packRequestLanguage = language
+        packDownloading = true
+        var config = TranslationSession.Configuration(
+            source: Locale.Language(identifier: language.translationSourceCode),
+            target: Locale.Language(identifier: TranslationService.targetLocaleIdentifier)
+        )
+        config.invalidate()
+        packConfiguration = config
+    }
+
+    @MainActor
+    private func runPackDownload(session: TranslationSession) async {
+        guard let language = packRequestLanguage else { return }
+        do {
+            try await session.prepareTranslation()
+        } catch {
+            // 시트가 먼저 닫히며 취소돼도 translationd가 백그라운드에서 계속 받을 수 있다.
+        }
+        guard !Task.isCancelled, packRequestLanguage == language else { return }
+        await model.refreshTranslationSetup()
+        guard !Task.isCancelled, packRequestLanguage == language else { return }
+        if model.translationPackState(for: language) != .installed {
+            // prepareTranslation()이 일찍 끝나거나 취소돼도 시스템 다운로드가 이어질 수 있어 잠시 지켜본다.
+            let deadline = Date().addingTimeInterval(12)
+            while Date() < deadline, !Task.isCancelled,
+                  model.translationPackState(for: language) != .installed {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if Task.isCancelled || packRequestLanguage != language { return }
+                await model.refreshTranslationSetup()
+            }
+        }
+        guard !Task.isCancelled, packRequestLanguage == language else { return }
+        packDownloading = false
+        packConfiguration = nil
+        packRequestLanguage = nil
+        let state = model.translationPackState(for: language)
+        if state == .installed {
+            packNotice = nil
+            if wantsBodyHelp { model.retryBodyTranslation(live.id) }
+        } else if state == .unsupported {
+            packNotice = L("이 기기에서는 이 언어팩을 받을 수 없어요. 다른 번역 프로바이더를 선택해 주세요.")
+        } else {
+            packNotice = L("언어팩 다운로드가 아직 끝나지 않았어요. 시스템 창이 닫혔다면 다시 시도해 주세요. 다운로드가 계속 중이면 완료 후 자동으로 이어져요.")
+        }
     }
 
     private var retranslateProvider: TranslationProvider? {

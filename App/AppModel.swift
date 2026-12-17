@@ -106,6 +106,13 @@ final class AppModel: ObservableObject {
     @Published var translationAvailable = true
     /// 원격 프로바이더가 실패해 Apple Translation으로 대신했을 때의 안내.
     @Published var translationNotice: String?
+    /// Apple Translation이 필요한 활성 언어별 언어팩 상태. 첫 실행 게이트·설정 UI가 쓴다.
+    @Published private(set) var translationPackStates: [ContentLanguage: TranslationPackState] = [:]
+    /// 첫 실행 번역 준비 상태를 확인하는 중인지.
+    @Published private(set) var isCheckingTranslationSetup = false
+    /// 준비 상태 확인을 한 번이라도 마쳤는지. 게이트의 '확인 중' 표시에 쓴다.
+    @Published private(set) var didCheckTranslationSetup = false
+    private var translationRefreshGeneration = 0
     /// 로그인 항목 승인·실패 안내. 메인 창이 없어도 설정 화면에서 보이게 한다.
     @Published var loginItemNotice: String?
     @Published var translationProviders: TranslationProviderSettings {
@@ -332,22 +339,8 @@ final class AppModel: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             // `data.translations`가 이미 캐시다. 8천 개를 액터에 복제하지 않는다.
-            let appleLanguages = settings.enabledLanguages.filter {
-                self.translationProviders.effectiveProvider(for: $0)?.type == .appleFM
-            }
-            if !appleLanguages.isEmpty {
-                var available = true
-                for language in appleLanguages {
-                    if await translator.isAvailable(for: language) == false {
-                        available = false
-                        DebugLogger.warn("MODEL", "\(language.rawValue)→ko 번역 언어팩을 사용할 수 없어요", code: "E-MACOS-MODEL-0501")
-                    }
-                }
-                self.translationAvailable = available
-            } else {
-                self.translationAvailable = true
-            }
-            if translationAvailable && settings.hasOnboarded {
+            await refreshTranslationSetup()
+            if translationSetupReady && settings.hasOnboarded {
                 await translatePending(limit: 4)
             }
             // 첫 플로팅 카드부터 자동 읽기가 바로 나오도록 다음 카드의 제목을 먼저 합성한다.
@@ -794,6 +787,7 @@ final class AppModel: ObservableObject {
             lastCollectInterval = settings.collectIntervalMinutes
             scheduleNextCollection(after: TimeInterval(max(5, settings.collectIntervalMinutes) * 60))
         }
+        Task { await refreshTranslationSetup() }
     }
 
     // MARK: - Update
@@ -1007,7 +1001,10 @@ final class AppModel: ObservableObject {
         persistInBackground()
         showToast(L("소스를 준비했어요"), detail: L("새 글은 조용히, 헤드라인으로 도착해요."))
         DebugLogger.info("ONBOARD", "온보딩 완료 · \(languages.map(\.rawValue).joined(separator: ",")) · ja \(categories.joined(separator: ",")) · en \(englishCategories.joined(separator: ","))")
-        Task { await refresh(force: true) }
+        Task {
+            await refreshTranslationSetup()
+            await refresh(force: true)
+        }
     }
 
     private func ensureSeededCharacters() {
@@ -1306,6 +1303,68 @@ final class AppModel: ObservableObject {
 
     // MARK: - Translation
 
+    /// 첫 실행 게이트·번역 호출이 공유하는 Apple Translation 언어팩 상태 조회.
+    /// 활성 언어 중 현재 라우팅이 Apple Translation인 언어만 필수 팩이다.
+    var requiredTranslationPacks: [ContentLanguage] {
+        translationProviders.appleRoutedLanguages(in: availableLanguages)
+    }
+
+    /// 필수 Apple Translation 언어팩이 모두 설치됐는지. 첫 실행 게이트 통과 조건.
+    var translationSetupReady: Bool {
+        requiredTranslationPacks.allSatisfy { translationPackStates[$0] == .installed }
+    }
+
+    func translationPackState(for language: ContentLanguage) -> TranslationPackState? {
+        translationPackStates[language]
+    }
+
+    /// 언어팩 설치 상태를 다시 조회한다. 세대 카운터로 겹친 호출 중 마지막 결과만 반영한다.
+    func refreshTranslationSetup() async {
+        translationRefreshGeneration &+= 1
+        let generation = translationRefreshGeneration
+        isCheckingTranslationSetup = true
+        await translator.refresh()
+        var states: [ContentLanguage: TranslationPackState] = [:]
+        for language in ContentLanguage.allCases {
+            states[language] = await translator.packState(for: language)
+        }
+        guard generation == translationRefreshGeneration else { return }
+        translationPackStates = states
+        isCheckingTranslationSetup = false
+        didCheckTranslationSetup = true
+        let required = requiredTranslationPacks
+        translationAvailable = required.allSatisfy { states[$0] == .installed }
+        for language in required where states[language] != .installed {
+            DebugLogger.warn(
+                "MODEL",
+                "\(language.rawValue)→ko 번역 언어팩을 사용할 수 없어요 · \(states[language]?.rawValue ?? "unknown")",
+                code: "E-MACOS-MODEL-0501"
+            )
+        }
+    }
+
+    private func applePackNotice(_ state: TranslationPackState) -> String {
+        switch state {
+        case .installed:
+            return ""
+        case .needsDownload:
+            return L("Apple 번역 언어팩을 먼저 받아야 해요. 설정 > 번역 언어팩에서 받을 수 있어요.")
+        case .unsupported:
+            return L("이 기기에서는 Apple 번역 언어팩을 쓸 수 없어요. 다른 번역 프로바이더를 선택해 주세요.")
+        }
+    }
+
+    private func appleFailureNotice(_ failure: TranslationFailure?) -> String {
+        switch failure {
+        case .missingPack(let state):
+            return applePackNotice(state)
+        case .session:
+            return L("Apple 번역을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+        case .none:
+            return L("번역하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+        }
+    }
+
     /// 선택한 언어(탭)에 배정된 번역 프로바이더.
     var activeTranslationProvider: TranslationProvider? {
         translationProviders.effectiveProvider(for: settings.selectedLanguage)
@@ -1318,7 +1377,12 @@ final class AppModel: ObservableObject {
 
     func setTranslationProvider(_ id: String, for language: ContentLanguage) {
         translationProviders.setProvider(id, for: language)
-        Task { await translatePending(limit: 4) }
+        Task {
+            await refreshTranslationSetup()
+            if translationSetupReady {
+                await translatePending(limit: 4)
+            }
+        }
     }
 
     func setTranslationModel(_ model: String, for language: ContentLanguage) {
@@ -1432,8 +1496,16 @@ final class AppModel: ObservableObject {
 
         switch provider.type {
         case .appleFM:
-            guard await translator.isAvailable(for: language) else {
+            let packState = await translator.packState(for: language)
+            translationPackStates[language] = packState
+            guard packState == .installed else {
                 translationAvailable = false
+                translationNotice = applePackNotice(packState)
+                DebugLogger.warn(
+                    "MODEL",
+                    "Apple Translation 언어팩 미설치 · \(language.rawValue)→ko · \(packState.rawValue) · purpose \(purpose)",
+                    code: "E-MACOS-MODEL-0501"
+                )
                 return [:]
             }
             translationAvailable = true
@@ -1449,6 +1521,16 @@ final class AppModel: ObservableObject {
                 language: language,
                 limit: pending.count
             )
+            if let failure = await translator.lastFailure(for: language) {
+                translationNotice = appleFailureNotice(failure)
+                DebugLogger.warn(
+                    "MODEL",
+                    "Apple Translation 실패 · \(language.rawValue)→ko · \(failure)",
+                    code: "E-MACOS-MODEL-0502"
+                )
+            } else if !batch.isEmpty {
+                translationNotice = nil
+            }
             for (source, value) in batch {
                 out[source] = value
             }
@@ -1491,39 +1573,54 @@ final class AppModel: ObservableObject {
                     : translationProviders.providers.first {
                         $0.id == TranslationProvider.appleID && $0.enabled
                     }
-                if appleFallback != nil,
-                   await translator.isAvailable(for: language) {
-                    TranslationUsageStore.shared.record(
-                        kind: purpose,
-                        count: pending.count,
-                        provider: "Apple Translation",
-                        providerType: TranslationProviderType.appleFM.rawValue,
-                        language: language.rawValue
-                    )
-                    let fallback = await translator.translateBatch(
-                        pending,
-                        language: language,
-                        limit: pending.count
-                    )
-                    for (source, value) in fallback {
-                        out[source] = value
-                    }
-                    if !fallback.isEmpty {
-                        translationAvailable = true
-                        let message = L("번역 서버에 연결하지 못해 Apple Translation으로 대신 번역했어요.")
-                        translationNotice = message
-                        if !didFallbackToApple {
-                            didFallbackToApple = true
-                            showToast(
-                                L("Apple Translation으로 번역했어요"),
-                                detail: L("%@ · 설정에서 프로바이더를 확인해 주세요.", provider.name)
-                            )
+                var fallbackNote: String?
+                if let appleFallback {
+                    let packState = await translator.packState(for: language)
+                    translationPackStates[language] = packState
+                    if packState == .installed {
+                        TranslationUsageStore.shared.record(
+                            kind: purpose,
+                            count: pending.count,
+                            provider: appleFallback.name,
+                            providerType: TranslationProviderType.appleFM.rawValue,
+                            language: language.rawValue
+                        )
+                        let fallback = await translator.translateBatch(
+                            pending,
+                            language: language,
+                            limit: pending.count
+                        )
+                        for (source, value) in fallback {
+                            out[source] = value
                         }
-                        return out
+                        if !fallback.isEmpty {
+                            translationAvailable = true
+                            translationNotice = L("번역 서버에 연결하지 못해 Apple Translation으로 대신 번역했어요.")
+                            if !didFallbackToApple {
+                                didFallbackToApple = true
+                                showToast(
+                                    L("Apple Translation으로 번역했어요"),
+                                    detail: L("%@ · 설정에서 프로바이더를 확인해 주세요.", provider.name)
+                                )
+                            }
+                            return out
+                        }
+                        fallbackNote = appleFailureNotice(await translator.lastFailure(for: language))
+                    } else {
+                        fallbackNote = applePackNotice(packState)
+                        DebugLogger.warn(
+                            "MODEL",
+                            "Apple Translation 폴백 불가 · \(language.rawValue)→ko · 언어팩 \(packState.rawValue)",
+                            code: "E-MACOS-MODEL-0501"
+                        )
                     }
                 }
                 translationAvailable = false
-                translationNotice = L("번역 서버에 연결하지 못했어요. 설정에서 프로바이더를 확인해 주세요.")
+                if let fallbackNote {
+                    translationNotice = L("번역 서버에 연결하지 못했어요. %@", fallbackNote)
+                } else {
+                    translationNotice = L("번역 서버에 연결하지 못했어요. 설정에서 프로바이더를 확인해 주세요.")
+                }
                 return out
             }
         }
@@ -1598,20 +1695,43 @@ final class AppModel: ObservableObject {
             appleAllowed = translationProviders.appleFallback(for: .english) != nil
                 || translationProviders.effectiveProvider(for: .english)?.type == .appleFM
         }
-        if appleAllowed,
-           await translator.isAvailable(for: .english) {
-            let terms = missing.map(\.term)
-            TranslationUsageStore.shared.record(
-                kind: "glossary",
-                count: terms.count,
-                provider: "Apple Translation",
-                providerType: TranslationProviderType.appleFM.rawValue,
-                language: ContentLanguage.english.rawValue
-            )
-            let values = await translator.translateBatch(terms, language: .english, limit: terms.count)
-            for term in terms {
-                if let value = values[term], !value.isEmpty {
-                    output[term] = value
+        if appleAllowed {
+            let packState = await translator.packState(for: .english)
+            translationPackStates[.english] = packState
+            if packState == .installed {
+                let terms = missing.map(\.term)
+                TranslationUsageStore.shared.record(
+                    kind: "glossary",
+                    count: terms.count,
+                    provider: "Apple Translation",
+                    providerType: TranslationProviderType.appleFM.rawValue,
+                    language: ContentLanguage.english.rawValue
+                )
+                let values = await translator.translateBatch(terms, language: .english, limit: terms.count)
+                for term in terms {
+                    if let value = values[term], !value.isEmpty {
+                        output[term] = value
+                    }
+                }
+                if let failure = await translator.lastFailure(for: .english) {
+                    DebugLogger.warn(
+                        "MODEL",
+                        "영어 glossary Apple Translation 실패 · \(failure)",
+                        code: "E-MACOS-MODEL-0502"
+                    )
+                    if translationProviders.effectiveProvider(for: .english)?.type == .appleFM {
+                        translationNotice = appleFailureNotice(failure)
+                    }
+                }
+            } else {
+                DebugLogger.warn(
+                    "MODEL",
+                    "영어 glossary Apple Translation 언어팩 미설치 · \(packState.rawValue)",
+                    code: "E-MACOS-MODEL-0501"
+                )
+                if translationProviders.effectiveProvider(for: .english)?.type == .appleFM {
+                    translationAvailable = false
+                    translationNotice = applePackNotice(packState)
                 }
             }
         }
@@ -1925,15 +2045,34 @@ final class AppModel: ObservableObject {
     /// 번역을 시도했는데도 뜻이 남아 있는 글인지. 번역 캐시가 나중에 채워지면
     /// (백그라운드 펌프 등) 자동으로 false가 되어 실패 표시가 사라진다.
     func isArticleTranslationFailed(_ articleID: UUID) -> Bool {
-        guard failedArticleTranslations.contains(articleID),
-              let article = article(with: articleID) else { return false }
+        guard let article = article(with: articleID) else { return false }
+        if translationProviders.effectiveProvider(for: article.language)?.type == .appleFM,
+           translationPackStates[article.language] != .installed {
+            return true
+        }
+        guard failedArticleTranslations.contains(articleID) else { return false }
         return bodyTranslationPending(for: article) || article.titleMeaning.isEmpty
     }
 
     /// 리더의 '다시 시도'. 실패 표시를 지우고 번역을 새로 요청한다.
+    /// Apple 번역 팩이 없으면 요청하지 않고 다운로드 안내로 바꾼다.
     func retryBodyTranslation(_ articleID: UUID) {
         failedArticleTranslations.remove(articleID)
         translationAvailable = true
+        guard let article = article(with: articleID) else { return }
+        if translationProviders.effectiveProvider(for: article.language)?.type == .appleFM,
+           translationPackStates[article.language] != .installed {
+            let state = translationPackStates[article.language] ?? .needsDownload
+            translationAvailable = false
+            translationNotice = applePackNotice(state)
+            DebugLogger.warn(
+                "MODEL",
+                "다시 시도 보류 · \(article.noteKey) · Apple Translation 언어팩 미설치 · \(article.language.rawValue)→ko · \(state.rawValue)",
+                code: "E-MACOS-MODEL-0501"
+            )
+            Task { await refreshTranslationSetup() }
+            return
+        }
         prepareBodyTranslation(articleID)
     }
 
@@ -1943,11 +2082,16 @@ final class AppModel: ObservableObject {
     func retranslateArticle(_ articleID: UUID, providerID: String, model overrideModel: String) {
         guard let article = article(with: articleID),
               var provider = translationProviders.providers.first(where: { $0.id == providerID }) else {
+            translationNotice = L("다시 번역할 프로바이더를 찾지 못했어요. 설정에서 프로바이더를 확인해 주세요.")
+            DebugLogger.warn("MODEL", "다시 번역 실패 · 프로바이더 없음 · \(providerID)", code: "E-MACOS-MODEL-0503")
             return
         }
         let model = overrideModel.trimmingCharacters(in: .whitespacesAndNewlines)
         if !model.isEmpty { provider.model = model }
-        guard retranslateArticleIDs.insert(articleID).inserted else { return }
+        guard retranslateArticleIDs.insert(articleID).inserted else {
+            translationNotice = L("이미 다시 번역하고 있어요.")
+            return
+        }
         // 재번역이 끝날 때까지 기본 번역 경로가 같은 글을 다시 시작하지 않게 막는다.
         preparingArticleIDs.insert(articleID)
         failedArticleTranslations.remove(articleID)
@@ -1957,6 +2101,26 @@ final class AppModel: ObservableObject {
             "다시 번역 · \(article.noteKey) · \(provider.name)\(model.isEmpty ? "" : " · \(model)")"
         )
         Task {
+            defer {
+                retranslateArticleIDs.remove(articleID)
+                preparingArticleIDs.remove(articleID)
+                bodyTranslationPending[articleID] = nil
+                scheduleTranslationPumpIfNeeded(progressed: true)
+            }
+            if provider.type == .appleFM {
+                let packState = await translator.packState(for: article.language)
+                translationPackStates[article.language] = packState
+                guard packState == .installed else {
+                    translationAvailable = false
+                    translationNotice = applePackNotice(packState)
+                    DebugLogger.warn(
+                        "MODEL",
+                        "다시 번역 보류 · \(article.noteKey) · Apple Translation 언어팩 미설치 · \(article.language.rawValue)→ko · \(packState.rawValue)",
+                        code: "E-MACOS-MODEL-0501"
+                    )
+                    return
+                }
+            }
             // 진행 중인 기본 번역이 있으면 먼저 끝내고 캐시를 비운다.
             // 순서를 지키지 않으면 이전 결과가 새 캐시를 덮어쓸 수 있다.
             if let running = articleTranslationTasks[articleID] {
@@ -1967,10 +2131,6 @@ final class AppModel: ObservableObject {
             invalidateArticleTranslations(article, glossaryTerms: terms)
             bodyTranslationPending[articleID] = article.sentences.count + 1
             await translateArticleOnDemand(articleID, provider: provider, force: true)
-            retranslateArticleIDs.remove(articleID)
-            preparingArticleIDs.remove(articleID)
-            bodyTranslationPending[articleID] = nil
-            scheduleTranslationPumpIfNeeded(progressed: true)
         }
     }
 
@@ -2366,19 +2526,42 @@ final class AppModel: ObservableObject {
             scheduleSave()
             return translated
         }
-        if translationProviders.appleFallback(for: language) != nil,
-           await translator.isAvailable(for: language),
-           let translated = await translator.translate(token.surface, language: language) {
-            TranslationUsageStore.shared.record(
-                kind: "word",
-                count: 1,
-                provider: "Apple Translation",
-                providerType: TranslationProviderType.appleFM.rawValue,
-                language: language.rawValue
-            )
-            storeTranslations([token.surface: translated], language: language)
-            scheduleSave()
-            return translated
+        if translationProviders.appleFallback(for: language) != nil {
+            let packState = await translator.packState(for: language)
+            translationPackStates[language] = packState
+            if packState == .installed {
+                if let translated = await translator.translate(token.surface, language: language) {
+                    TranslationUsageStore.shared.record(
+                        kind: "word",
+                        count: 1,
+                        provider: "Apple Translation",
+                        providerType: TranslationProviderType.appleFM.rawValue,
+                        language: language.rawValue
+                    )
+                    storeTranslations([token.surface: translated], language: language)
+                    scheduleSave()
+                    return translated
+                }
+                if let failure = await translator.lastFailure(for: language),
+                   translationProviders.effectiveProvider(for: language)?.type == .appleFM {
+                    translationNotice = appleFailureNotice(failure)
+                    DebugLogger.warn(
+                        "MODEL",
+                        "단어 뜻 Apple Translation 실패 · \(language.rawValue)→ko · \(failure)",
+                        code: "E-MACOS-MODEL-0502"
+                    )
+                }
+            } else {
+                DebugLogger.warn(
+                    "MODEL",
+                    "단어 뜻 Apple Translation 언어팩 미설치 · \(language.rawValue)→ko · \(packState.rawValue)",
+                    code: "E-MACOS-MODEL-0501"
+                )
+                if translationProviders.effectiveProvider(for: language)?.type == .appleFM {
+                    translationAvailable = false
+                    translationNotice = applePackNotice(packState)
+                }
+            }
         }
         return L("뜻 준비 중")
     }

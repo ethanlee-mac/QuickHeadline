@@ -129,22 +129,6 @@
         }
       }
     },
-    "%@, %@, %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, %@, %@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, %@, %@"
-          }
-        }
-      }
-    },
     "%@–%@에는 플로팅을 띄우지 않아요": {
       "localizations": {
         "en": {
@@ -1201,6 +1185,134 @@
         }
       }
     },
+    "Apple 번역 언어팩": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Translation language pack"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 번역 언어팩"
+          }
+        }
+      }
+    },
+    "Apple 번역 언어팩을 먼저 받아야 해요. 눌러서 언어팩을 받아 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the Apple Translation language pack first. Tap to download it."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 번역 언어팩을 먼저 받아야 해요. 눌러서 언어팩을 받아 주세요."
+          }
+        }
+      }
+    },
+    "Apple 번역 언어팩을 먼저 받아야 해요. 설정 > 번역 언어팩에서 받을 수 있어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the Apple Translation language pack first. You can get it in Settings > Translation Packs."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 번역 언어팩을 먼저 받아야 해요. 설정 > 번역 언어팩에서 받을 수 있어요."
+          }
+        }
+      }
+    },
+    "Apple 번역 언어팩을 먼저 받아야 해요. 아래에서 바로 받을 수 있어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the Apple Translation language pack first. You can get it right below."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 번역 언어팩을 먼저 받아야 해요. 아래에서 바로 받을 수 있어요."
+          }
+        }
+      }
+    },
+    "Apple 번역 언어팩이 준비되지 않은 언어가 있으면 첫 실행 준비 화면으로 돌아가 다운로드를 안내해요. 시스템 설정 > 일반 > 언어 및 지역 > 번역에서도 받을 수 있어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If a language is missing its Apple Translation pack, QuickHeadline returns to the first-run setup screen to guide the download. You can also get packs in System Settings > General > Language & Region > Translation."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 번역 언어팩이 준비되지 않은 언어가 있으면 첫 실행 준비 화면으로 돌아가 다운로드를 안내해요. 시스템 설정 > 일반 > 언어 및 지역 > 번역에서도 받을 수 있어요."
+          }
+        }
+      }
+    },
+    "Apple 번역 언어팩이 필요해요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Translation language pack required"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 번역 언어팩이 필요해요"
+          }
+        }
+      }
+    },
+    "Apple 번역 언어팩이 필요해요. 언어팩 받기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Translation language pack required. Get language pack"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 번역 언어팩이 필요해요. 언어팩 받기"
+          }
+        }
+      }
+    },
+    "Apple 번역을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load Apple Translation. Try again in a moment."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 번역을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요."
+          }
+        }
+      }
+    },
     "Apple 속도": {
       "localizations": {
         "en": {
@@ -1601,22 +1713,6 @@
         }
       }
     },
-    "edge-tts 설치가 필요해요": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "edge-tts needs to be installed"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "edge-tts 설치가 필요해요"
-          }
-        }
-      }
-    },
     "edge-tts 준비됨 · %@": {
       "localizations": {
         "en": {
@@ -1629,6 +1725,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "edge-tts 준비됨 · %@"
+          }
+        }
+      }
+    },
+    "edge-tts가 없거나 실행할 Python이 준비되지 않아 Apple 음성으로 넘어가요. 설치는 선택 사항이며 앱이 자동으로 실행하지 않아요. (예: `pipx install edge-tts`)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edge TTS isn't installed or Python isn't ready, so QuickHeadline uses Apple voices. Installation is optional and the app never runs it automatically. (e.g. `pipx install edge-tts`)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "edge-tts가 없거나 실행할 Python이 준비되지 않아 Apple 음성으로 넘어가요. 설치는 선택 사항이며 앱이 자동으로 실행하지 않아요. (예: `pipx install edge-tts`)"
           }
         }
       }
@@ -1649,18 +1761,18 @@
         }
       }
     },
-    "edge-tts가 없어 Apple 음성으로 넘어가요. `pipx install edge-tts`로 설치할 수 있어요.": {
+    "edge-tts를 쓸 수 없어 Apple 음성으로 재생해요": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "edge-tts isn't available, so the Apple voice takes over. Install it with `pipx install edge-tts`."
+            "value": "Edge TTS is unavailable, so playing with an Apple voice"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "edge-tts가 없어 Apple 음성으로 넘어가요. `pipx install edge-tts`로 설치할 수 있어요."
+            "value": "edge-tts를 쓸 수 없어 Apple 음성으로 재생해요"
           }
         }
       }
@@ -2753,34 +2865,50 @@
         }
       }
     },
-    "기본은 원문 + 후리가나": {
+    "기본값으로 계속": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original + furigana by default"
+            "value": "Continue with defaults"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기본은 원문 + 후리가나"
+            "value": "기본값으로 계속"
           }
         }
       }
     },
-    "기본은 원문만": {
+    "기본은 모두 켜짐": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original only by default"
+            "value": "All on by default"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기본은 원문만"
+            "value": "기본은 모두 켜짐"
+          }
+        }
+      }
+    },
+    "기본은 핵심 단어와 뜻이 함께 보여요. 필요 없으면 위에서 끌 수 있어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key words and meanings are shown by default. Turn them off above if you don't need them."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본은 핵심 단어와 뜻이 함께 보여요. 필요 없으면 위에서 끌 수 있어요."
           }
         }
       }
@@ -2973,22 +3101,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "나중에"
-          }
-        }
-      }
-    },
-    "나중에 할게요": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Later"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "나중에 할게요"
           }
         }
       }
@@ -3249,6 +3361,22 @@
         }
       }
     },
+    "다시 번역할 프로바이더를 찾지 못했어요. 설정에서 프로바이더를 확인해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No provider available to retranslate. Check your providers in Settings."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 번역할 프로바이더를 찾지 못했어요. 설정에서 프로바이더를 확인해 주세요."
+          }
+        }
+      }
+    },
     "다시 보기": {
       "localizations": {
         "en": {
@@ -3373,6 +3501,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "다시 읽기"
+          }
+        }
+      }
+    },
+    "다시 확인": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 확인"
+          }
+        }
+      }
+    },
+    "다운로드": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다운로드"
+          }
+        }
+      }
+    },
+    "다운로드 필요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download needed"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다운로드 필요"
           }
         }
       }
@@ -4065,34 +4241,18 @@
         }
       }
     },
-    "뜻 번역을 사용할 수 없어요. 시스템 설정에서 영어↔한국어 번역을 설치해 주세요.": {
+    "뜻 번역을 사용할 수 없어요. 설정에서 번역 프로바이더와 언어팩 상태를 확인해 주세요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Meaning translation isn't available. Install English↔Korean translation in System Settings."
+            "value": "Meaning translation is unavailable. Check the translation provider and language pack status in Settings."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "뜻 번역을 사용할 수 없어요. 시스템 설정에서 영어↔한국어 번역을 설치해 주세요."
-          }
-        }
-      }
-    },
-    "뜻 번역을 사용할 수 없어요. 시스템 설정에서 일본어↔한국어 번역을 설치해 주세요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meaning translation isn't available. Install Japanese↔Korean translation in System Settings."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "뜻 번역을 사용할 수 없어요. 시스템 설정에서 일본어↔한국어 번역을 설치해 주세요."
+            "value": "뜻 번역을 사용할 수 없어요. 설정에서 번역 프로바이더와 언어팩 상태를 확인해 주세요."
           }
         }
       }
@@ -5297,6 +5457,22 @@
         }
       }
     },
+    "번역 서버에 연결하지 못했어요. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach the translation server. %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "번역 서버에 연결하지 못했어요. %@"
+          }
+        }
+      }
+    },
     "번역 서버에 연결하지 못했어요. 설정에서 프로바이더를 확인해 주세요.": {
       "localizations": {
         "en": {
@@ -5309,6 +5485,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "번역 서버에 연결하지 못했어요. 설정에서 프로바이더를 확인해 주세요."
+          }
+        }
+      }
+    },
+    "번역 설정 열기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open translation settings"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "번역 설정 열기"
           }
         }
       }
@@ -5329,6 +5521,22 @@
         }
       }
     },
+    "번역 언어팩 받기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get translation language pack"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "번역 언어팩 받기"
+          }
+        }
+      }
+    },
     "번역 언어팩이 없어 뜻 준비 중으로 표시돼요.": {
       "localizations": {
         "en": {
@@ -5341,6 +5549,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "번역 언어팩이 없어 뜻 준비 중으로 표시돼요."
+          }
+        }
+      }
+    },
+    "번역 준비 상태를 확인하고 있어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking translation readiness"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "번역 준비 상태를 확인하고 있어요"
           }
         }
       }
@@ -5389,6 +5613,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "번역 캐시"
+          }
+        }
+      }
+    },
+    "번역을 준비하고 있어요. 잠시만 기다려 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing translation. Just a moment."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "번역을 준비하고 있어요. 잠시만 기다려 주세요."
+          }
+        }
+      }
+    },
+    "번역하지 못했어요. 잠시 뒤 다시 시도해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't translate. Try again in a moment."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "번역하지 못했어요. 잠시 뒤 다시 시도해 주세요."
           }
         }
       }
@@ -5757,6 +6013,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "사용 안 함"
+          }
+        }
+      }
+    },
+    "사용할 수 있는 번역 프로바이더가 없어요. 설정에서 프로바이더를 추가해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No translation provider is available. Add one in Settings."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용할 수 있는 번역 프로바이더가 없어요. 설정에서 프로바이더를 추가해 주세요."
           }
         }
       }
@@ -6209,6 +6481,22 @@
         }
       }
     },
+    "설정에서 프로바이더 바꾸기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change provider in Settings"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정에서 프로바이더 바꾸기"
+          }
+        }
+      }
+    },
     "설치 파일은 릴리스 페이지에서 받아요.": {
       "localizations": {
         "en": {
@@ -6577,6 +6865,22 @@
         }
       }
     },
+    "시스템 설정 > 일반 > 언어 및 지역 > 번역에서도 받을 수 있어요. 다운로드가 끝나면 자동으로 이어집니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also download packs in System Settings > General > Language & Region > Translation. Setup continues automatically when the download finishes."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 > 일반 > 언어 및 지역 > 번역에서도 받을 수 있어요. 다운로드가 끝나면 자동으로 이어집니다."
+          }
+        }
+      }
+    },
     "시스템 설정 → 일반 → 로그인 항목에서 QuickHeadline을 허용해 주세요.": {
       "localizations": {
         "en": {
@@ -6657,6 +6961,22 @@
         }
       }
     },
+    "시스템 창이 보이면 다운로드를 허용해 주세요. 끝나면 자동으로 이어져요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If a system window appears, allow the download. Setup continues automatically when it finishes."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 창이 보이면 다운로드를 허용해 주세요. 끝나면 자동으로 이어져요."
+          }
+        }
+      }
+    },
     "시스템의 영어 음성": {
       "localizations": {
         "en": {
@@ -6733,6 +7053,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "시작하기"
+          }
+        }
+      }
+    },
+    "시작하기 전에 필요한 Apple 번역 언어팩을 먼저 준비할게요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before you start, we'll prepare the Apple Translation language packs you need."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작하기 전에 필요한 Apple 번역 언어팩을 먼저 준비할게요."
           }
         }
       }
@@ -6973,6 +7309,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "아직 수집 전 · 30분마다 확인해요"
+          }
+        }
+      }
+    },
+    "아직 언어팩이 준비되지 않았어요. 다운로드가 진행 중이면 완료 후 자동으로 이어져요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The language pack isn't ready yet. If a download is in progress, setup continues automatically when it finishes."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 언어팩이 준비되지 않았어요. 다운로드가 진행 중이면 완료 후 자동으로 이어져요."
           }
         }
       }
@@ -7309,6 +7661,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "언어별 번역"
+          }
+        }
+      }
+    },
+    "언어팩 다운로드 중": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading language pack"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언어팩 다운로드 중"
+          }
+        }
+      }
+    },
+    "언어팩 다운로드가 아직 끝나지 않았어요. 시스템 창이 닫혔다면 다시 시도해 주세요. 다운로드가 계속 중이면 완료 후 자동으로 이어져요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The language pack download hasn't finished yet. If the system window closed, try again. If the download is still running, setup continues automatically when it finishes."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언어팩 다운로드가 아직 끝나지 않았어요. 시스템 창이 닫혔다면 다시 시도해 주세요. 다운로드가 계속 중이면 완료 후 자동으로 이어져요."
+          }
+        }
+      }
+    },
+    "언어팩 받기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get language pack"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언어팩 받기"
+          }
+        }
+      }
+    },
+    "언어팩을 다운로드하고 있어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading the language pack"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언어팩을 다운로드하고 있어요"
           }
         }
       }
@@ -7661,22 +8077,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "영어·일본어 중 무작위로, 같은 언어가 연속되지 않게"
-          }
-        }
-      }
-    },
-    "영어는 원문만으로도 충분해요. 켜면 핵심 단어와 뜻이 함께 붙어요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "English works with the original alone. Turn on to add key words and meanings."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "영어는 원문만으로도 충분해요. 켜면 핵심 단어와 뜻이 함께 붙어요."
           }
         }
       }
@@ -8401,6 +8801,70 @@
         }
       }
     },
+    "이 기기에서는 Apple 번역 언어팩을 쓸 수 없어요. 다른 번역 프로바이더를 선택해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Translation language packs aren't available on this Mac. Choose another translation provider."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서는 Apple 번역 언어팩을 쓸 수 없어요. 다른 번역 프로바이더를 선택해 주세요."
+          }
+        }
+      }
+    },
+    "이 기기에서는 Apple 번역을 쓸 수 없는 언어가 있어요. 설정 > 언어에서 다른 번역 프로바이더를 선택하면 Apple 언어팩 없이 바로 시작할 수 있어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some languages can't use Apple Translation on this Mac. Pick another translation provider in Settings > Language to start without Apple language packs."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서는 Apple 번역을 쓸 수 없는 언어가 있어요. 설정 > 언어에서 다른 번역 프로바이더를 선택하면 Apple 언어팩 없이 바로 시작할 수 있어요."
+          }
+        }
+      }
+    },
+    "이 기기에서는 이 언어팩을 받을 수 없어요. 다른 번역 프로바이더를 선택해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This language pack isn't available on this Mac. Choose another translation provider."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서는 이 언어팩을 받을 수 없어요. 다른 번역 프로바이더를 선택해 주세요."
+          }
+        }
+      }
+    },
+    "이 기기에서는 이 언어팩을 받을 수 없어요. 설정 > 언어에서 다른 번역 프로바이더를 선택해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This language pack isn't available on this Mac. Choose another translation provider in Settings > Language."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서는 이 언어팩을 받을 수 없어요. 설정 > 언어에서 다른 번역 프로바이더를 선택해 주세요."
+          }
+        }
+      }
+    },
     "이 문장 듣기": {
       "localizations": {
         "en": {
@@ -8589,6 +9053,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "이름"
+          }
+        }
+      }
+    },
+    "이미 다시 번역하고 있어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already retranslating."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 다시 번역하고 있어요."
           }
         }
       }
@@ -8973,6 +9453,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "일주일에 한 번"
+          }
+        }
+      }
+    },
+    "읽고 싶은 언어의 글을 한국어로 번역하려면 Apple 번역 언어팩이 필요해요. 준비가 끝나면 바로 시작할게요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Translation language packs are needed to translate articles into Korean. Setup starts as soon as they're ready."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽고 싶은 언어의 글을 한국어로 번역하려면 Apple 번역 언어팩이 필요해요. 준비가 끝나면 바로 시작할게요."
           }
         }
       }
@@ -10353,6 +10849,22 @@
         }
       }
     },
+    "지원 안 됨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지원 안 됨"
+          }
+        }
+      }
+    },
     "직접 추가": {
       "localizations": {
         "en": {
@@ -10461,6 +10973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "찾음"
+          }
+        }
+      }
+    },
+    "처음 한 번, 번역 언어팩을 준비할게요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time setup: prepare translation language packs"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 한 번, 번역 언어팩을 준비할게요"
           }
         }
       }
@@ -10753,18 +11281,18 @@
         }
       }
     },
-    "켜면 헤드라인 아래에 펼쳐져요. 리더에서는 도움 보기로 본문 뜻과 발음을 따로 펼칠 수 있어요.": {
+    "켜면 헤드라인 아래에 펼쳐져요. 기본은 모두 켜짐이라 원문과 함께 발음·뜻이 보여요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on to expand below the headline. In the reader, Show help expands meanings and readings separately."
+            "value": "Turned on by default, so readings and meanings appear with the original below the headline."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "켜면 헤드라인 아래에 펼쳐져요. 리더에서는 도움 보기로 본문 뜻과 발음을 따로 펼칠 수 있어요."
+            "value": "켜면 헤드라인 아래에 펼쳐져요. 기본은 모두 켜짐이라 원문과 함께 발음·뜻이 보여요."
           }
         }
       }
@@ -11233,6 +11761,22 @@
         }
       }
     },
+    "한국어": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Korean"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한국어"
+          }
+        }
+      }
+    },
     "한국어 발음": {
       "localizations": {
         "en": {
@@ -11373,6 +11917,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "확인 주기"
+          }
+        }
+      }
+    },
+    "확인 중": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인 중"
           }
         }
       }

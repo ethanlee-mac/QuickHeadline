@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Translation
 import QuickHeadlineCore
 
 /// 세그먼트 컨트롤을 설정 행의 오른쪽 컬럼 끝에 맞춘다.
@@ -28,6 +29,10 @@ struct SettingsScreen: View {
     @State private var edgeCache = EdgeTTSCache.info()
     @State private var routeModels: [String: [String]] = [:]
     @State private var loadingRouteLanguages: Set<ContentLanguage> = []
+    @State private var packConfiguration: TranslationSession.Configuration?
+    @State private var packRequestLanguage: ContentLanguage?
+    @State private var packDownloading = false
+    @State private var packNotice: String?
 
     /// 오른쪽 컨트롤은 모든 설정 페이지에서 같은 폭·같은 오른쪽 끝을 쓴다.
     private let controlWidth: CGFloat = 260
@@ -81,6 +86,9 @@ struct SettingsScreen: View {
                     onOpenRelease: { model.openReleasePage(update) }
                 )
             }
+        }
+        .translationTask(packConfiguration) { session in
+            await runPackDownload(session: session)
         }
     }
 
@@ -617,14 +625,7 @@ struct SettingsScreen: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    if !model.translationAvailable,
-                       model.availableLanguages.contains(where: {
-                           model.translationProvider(for: $0)?.type == .appleFM
-                       }) {
-                        Text(L("번역 언어팩이 없어 뜻 준비 중으로 표시돼요."))
-                            .font(QNFont.caption(10))
-                            .foregroundStyle(QNColor.gold)
-                    }
+                    translationPackSection
                 }
             }
 
@@ -745,6 +746,7 @@ struct SettingsScreen: View {
             for language in model.availableLanguages {
                 loadRouteModels(language)
             }
+            Task { await model.refreshTranslationSetup() }
         }
         .sheet(item: $editingProvider) { provider in
             ProviderEditorSheet(
@@ -760,6 +762,118 @@ struct SettingsScreen: View {
             Button(L("취소"), role: .cancel) {}
         } message: {
             Text(L("저장된 뜻을 지우고 언어별로 선택한 엔진으로 다시 만듭니다. 원격 API는 사용량이 청구될 수 있어요."))
+        }
+    }
+
+    // MARK: - Translation packs
+
+    private var translationPackSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(L("Apple 번역 언어팩"))
+                    .font(QNFont.caption(11).weight(.semibold))
+                    .foregroundStyle(QNColor.text)
+                Spacer()
+                if packDownloading {
+                    ProgressView().controlSize(.small)
+                }
+            }
+
+            ForEach(model.availableLanguages, id: \.self) { language in
+                HStack(spacing: 8) {
+                    Text("\(language.shortLabel) → \(L("한국어"))")
+                        .font(QNFont.caption(11.5))
+                        .foregroundStyle(QNColor.textSoft)
+                    packStatePill(for: language)
+                    Spacer()
+                    if model.translationProvider(for: language)?.type == .appleFM,
+                       model.translationPackState(for: language) == .needsDownload {
+                        Button(L("다운로드")) {
+                            startPackDownload(language)
+                        }
+                        .buttonStyle(QNSecondaryButtonStyle())
+                        .disabled(packDownloading)
+                    }
+                }
+            }
+
+            Text(L("Apple 번역 언어팩이 준비되지 않은 언어가 있으면 첫 실행 준비 화면으로 돌아가 다운로드를 안내해요. 시스템 설정 > 일반 > 언어 및 지역 > 번역에서도 받을 수 있어요."))
+                .font(QNFont.caption(10))
+                .foregroundStyle(QNColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let packNotice {
+                Label(packNotice, systemImage: "exclamationmark.triangle.fill")
+                    .font(QNFont.caption(10))
+                    .foregroundStyle(QNColor.gold)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: QN.rMD, style: .continuous)
+                .fill(QNColor.surface2.opacity(0.65))
+        )
+    }
+
+    @ViewBuilder
+    private func packStatePill(for language: ContentLanguage) -> some View {
+        switch model.translationPackState(for: language) {
+        case .installed:
+            QNPill(text: L("준비됨"), color: QNColor.jade)
+        case .needsDownload:
+            QNPill(text: L("다운로드 필요"), color: QNColor.gold)
+        case .unsupported:
+            QNPill(text: L("지원 안 됨"), color: QNColor.danger)
+        case .none:
+            QNPill(text: L("확인 중"), color: QNColor.muted)
+        }
+    }
+
+    private func startPackDownload(_ language: ContentLanguage) {
+        packNotice = nil
+        packRequestLanguage = language
+        packDownloading = true
+        var config = TranslationSession.Configuration(
+            source: Locale.Language(identifier: language.translationSourceCode),
+            target: Locale.Language(identifier: TranslationService.targetLocaleIdentifier)
+        )
+        config.invalidate()
+        packConfiguration = config
+    }
+
+    @MainActor
+    private func runPackDownload(session: TranslationSession) async {
+        guard let language = packRequestLanguage else { return }
+        do {
+            try await session.prepareTranslation()
+        } catch {
+            // 시트가 먼저 닫히며 취소돼도 translationd가 백그라운드에서 계속 받을 수 있다.
+        }
+        guard !Task.isCancelled, packRequestLanguage == language else { return }
+        await model.refreshTranslationSetup()
+        guard !Task.isCancelled, packRequestLanguage == language else { return }
+        if model.translationPackState(for: language) != .installed {
+            // prepareTranslation()이 일찍 끝나거나 취소돼도 시스템 다운로드가 이어질 수 있어 잠시 지켜본다.
+            let deadline = Date().addingTimeInterval(12)
+            while Date() < deadline, !Task.isCancelled,
+                  model.translationPackState(for: language) != .installed {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if Task.isCancelled || packRequestLanguage != language { return }
+                await model.refreshTranslationSetup()
+            }
+        }
+        guard !Task.isCancelled, packRequestLanguage == language else { return }
+        packDownloading = false
+        packConfiguration = nil
+        packRequestLanguage = nil
+        let state = model.translationPackState(for: language)
+        if state == .installed {
+            packNotice = nil
+        } else if state == .unsupported {
+            packNotice = L("이 기기에서는 이 언어팩을 받을 수 없어요. 다른 번역 프로바이더를 선택해 주세요.")
+        } else {
+            packNotice = L("언어팩 다운로드가 아직 끝나지 않았어요. 시스템 창이 닫혔다면 다시 시도해 주세요. 다운로드가 계속 중이면 완료 후 자동으로 이어져요.")
         }
     }
 
@@ -1198,7 +1312,7 @@ struct SettingsScreen: View {
 
     private var readingPage: some View {
         VStack(alignment: .leading, spacing: 14) {
-            card(title: L("도움 모드 · 일본어"), detail: L("기본은 원문 + 후리가나")) {
+            card(title: L("도움 모드 · 일본어"), detail: L("기본은 모두 켜짐")) {
                 VStack(alignment: .leading, spacing: 6) {
                     toggleRow(L("후리가나"), detail: L("한자 위에 히라가나 읽기를 작게"), isOn: binding(\.japaneseDisplay.showFurigana))
                     toggleRow(L("한국어 발음"), detail: L("쿄-토데, 히토리타비처럼 한글로 읽는 법"), isOn: binding(\.japaneseDisplay.showPronunciation))
@@ -1210,7 +1324,7 @@ struct SettingsScreen: View {
                     pronunciation: "쿄-토데, 히토리타비",
                     meaning: "교토에서, 혼자 여행"
                 )
-                Text(L("켜면 헤드라인 아래에 펼쳐져요. 리더에서는 도움 보기로 본문 뜻과 발음을 따로 펼칠 수 있어요."))
+                Text(L("켜면 헤드라인 아래에 펼쳐져요. 기본은 모두 켜짐이라 원문과 함께 발음·뜻이 보여요."))
                     .font(QNFont.caption(10))
                     .foregroundStyle(QNColor.faint)
                     .padding(.top, 5)
@@ -1221,7 +1335,7 @@ struct SettingsScreen: View {
                     .padding(.top, 2)
             }
 
-            card(title: L("도움 모드 · 영어"), detail: L("기본은 원문만")) {
+            card(title: L("도움 모드 · 영어"), detail: L("기본은 모두 켜짐")) {
                 VStack(alignment: .leading, spacing: 6) {
                     toggleRow(L("핵심 단어"), detail: L("문장당 최대 3개 단어의 뜻을 함께 보여줘요"), isOn: binding(\.englishDisplay.showGlossary))
                     toggleRow(L("뜻"), detail: L("자연스러운 한국어로 한 줄"), isOn: binding(\.englishDisplay.showMeaning))
@@ -1232,7 +1346,7 @@ struct SettingsScreen: View {
                     pronunciation: "quiet 조용한 · walk 산책",
                     meaning: "교토를 조용히 걷는 길"
                 )
-                Text(L("영어는 원문만으로도 충분해요. 켜면 핵심 단어와 뜻이 함께 붙어요."))
+                Text(L("기본은 핵심 단어와 뜻이 함께 보여요. 필요 없으면 위에서 끌 수 있어요."))
                     .font(QNFont.caption(10))
                     .foregroundStyle(QNColor.faint)
                     .padding(.top, 5)
@@ -1490,7 +1604,7 @@ struct SettingsScreen: View {
         case .automatic:
             return EdgeTTS.isInstalled ? L("Edge가 있으면 Edge, 없으면 Apple") : L("edge-tts가 없어 Apple 음성")
         case .edge:
-            return EdgeTTS.isInstalled ? L("온라인 신경망 음성") : L("edge-tts 설치가 필요해요")
+            return EdgeTTS.isInstalled ? L("온라인 신경망 음성") : L("edge-tts를 쓸 수 없어 Apple 음성으로 재생해요")
         case .apple:
             return L("오프라인 시스템 음성")
         }
@@ -1502,13 +1616,13 @@ struct SettingsScreen: View {
             Image(systemName: EdgeTTS.isInstalled ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .font(.system(size: 10))
                 .foregroundStyle(EdgeTTS.isInstalled ? QNColor.jade : QNColor.gold)
-            if let binary = EdgeTTS.binaryPath() {
+            if EdgeTTS.isInstalled, let binary = EdgeTTS.binaryPath() {
                 Text(L("edge-tts 준비됨 · %@", binary.path))
                     .font(QNFont.caption(10))
                     .foregroundStyle(QNColor.faint)
                     .lineLimit(1)
             } else {
-                Text(L("edge-tts가 없어 Apple 음성으로 넘어가요. `pipx install edge-tts`로 설치할 수 있어요."))
+                Text(L("edge-tts가 없거나 실행할 Python이 준비되지 않아 Apple 음성으로 넘어가요. 설치는 선택 사항이며 앱이 자동으로 실행하지 않아요. (예: `pipx install edge-tts`)"))
                     .font(QNFont.caption(10))
                     .foregroundStyle(QNColor.gold)
                     .fixedSize(horizontal: false, vertical: true)

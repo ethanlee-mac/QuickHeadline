@@ -3,13 +3,45 @@ import Foundation
 import Translation
 #endif
 
+/// Apple Translation 언어팩 준비 상태.
+public enum TranslationPackState: String, Equatable, Sendable {
+    /// 기기에 언어팩이 설치되어 바로 번역할 수 있다.
+    case installed
+    /// 언어 쌍은 지원되지만 언어팩을 내려받아야 한다.
+    case needsDownload
+    /// 이 기기·OS가 해당 언어 쌍을 지원하지 않는다.
+    case unsupported
+}
+
+extension TranslationPackState {
+    #if canImport(Translation)
+    public init(_ status: LanguageAvailability.Status) {
+        switch status {
+        case .installed: self = .installed
+        case .supported: self = .needsDownload
+        case .unsupported: self = .unsupported
+        @unknown default: self = .unsupported
+        }
+    }
+    #endif
+}
+
+/// Apple Translation 호출 실패 사유. 조용한 nil 대신 UI·로그가 구분한다.
+public enum TranslationFailure: Equatable, Sendable {
+    case missingPack(TranslationPackState)
+    case session(String)
+}
+
 /// On-device translation to Korean with an in-memory cache.
 /// Returns nil when the system language pack is unavailable or the session fails;
-/// the app then keeps the source line and shows a quiet "번역 준비 중" state.
+/// the reason is kept in `lastFailure(for:)` so the caller can show it.
 public actor TranslationService {
+    public static let targetLocaleIdentifier = "ko-KR"
+
     private var cache: [String: String] = [:]
     private var sessions: [ContentLanguage: AnyObject] = [:]
-    private var availability: [ContentLanguage: Bool] = [:]
+    private var packStates: [ContentLanguage: TranslationPackState] = [:]
+    private var failures: [ContentLanguage: TranslationFailure] = [:]
 
     public init() {}
 
@@ -25,23 +57,45 @@ public actor TranslationService {
     public func clearCache() {
         cache.removeAll()
         sessions.removeAll()
-        availability.removeAll()
+        packStates.removeAll()
+        failures.removeAll()
     }
 
-    public func isAvailable(for language: ContentLanguage = .japanese) async -> Bool {
-        if let available = availability[language] { return available }
+    /// 언어팩 상태를 다시 조회하고 기존 번역 세션·실패 기록을 버린다.
+    /// 다운로드 완료 후 호출하면 새 세션으로 `.installed`를 반영한다.
+    public func refresh() {
+        packStates.removeAll()
+        sessions.removeAll()
+        failures.removeAll()
+    }
+
+    /// 다운로드 완료 후 캐시된 가용성·세션을 무효화한다.
+    public func clearAvailability() {
+        refresh()
+    }
+
+    public func packState(for language: ContentLanguage = .japanese) async -> TranslationPackState {
+        if let cached = packStates[language] { return cached }
         #if canImport(Translation)
         let status = await LanguageAvailability().status(
             from: Locale.Language(identifier: language.translationSourceCode),
-            to: Locale.Language(identifier: "ko")
+            to: Locale.Language(identifier: Self.targetLocaleIdentifier)
         )
-        let ok = status == .installed
-        availability[language] = ok
-        return ok
+        let state = TranslationPackState(status)
+        packStates[language] = state
+        return state
         #else
-        availability[language] = false
-        return false
+        packStates[language] = .unsupported
+        return .unsupported
         #endif
+    }
+
+    public func isAvailable(for language: ContentLanguage = .japanese) async -> Bool {
+        await packState(for: language) == .installed
+    }
+
+    public func lastFailure(for language: ContentLanguage = .japanese) -> TranslationFailure? {
+        failures[language]
     }
 
     public func translate(_ text: String, language: ContentLanguage = .japanese) async -> String? {
@@ -50,7 +104,11 @@ public actor TranslationService {
         let cacheKey = TranslationCache.key(key, language: language)
         if let hit = cache[cacheKey] { return hit }
         #if canImport(Translation)
-        guard await isAvailable(for: language) else { return nil }
+        let state = await packState(for: language)
+        guard state == .installed else {
+            failures[language] = .missingPack(state)
+            return nil
+        }
         do {
             let s: TranslationSession
             if let existing = sessions[language] as? TranslationSession {
@@ -58,7 +116,7 @@ public actor TranslationService {
             } else {
                 let created = TranslationSession(
                     installedSource: Locale.Language(identifier: language.translationSourceCode),
-                    target: Locale.Language(identifier: "ko")
+                    target: Locale.Language(identifier: Self.targetLocaleIdentifier)
                 )
                 sessions[language] = created
                 s = created
@@ -67,11 +125,16 @@ public actor TranslationService {
             let value = response.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !value.isEmpty {
                 cache[cacheKey] = value
+                failures[language] = nil
                 return value
             }
+            failures[language] = .session("empty response")
         } catch {
-            return nil
+            failures[language] = .session(error.localizedDescription)
+            sessions[language] = nil
         }
+        #else
+        failures[language] = .missingPack(.unsupported)
         #endif
         return nil
     }

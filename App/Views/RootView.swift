@@ -12,6 +12,12 @@ struct RootView: View {
             if !model.settings.hasOnboarded {
                 OnboardingView()
                     .transition(.opacity)
+            } else if !model.didCheckTranslationSetup {
+                TranslationSetupCheckingView()
+                    .transition(.opacity)
+            } else if !model.translationSetupReady {
+                TranslationSetupGateView()
+                    .transition(.opacity)
             } else if let article = model.readingArticle {
                 ReaderView(article: article)
                     .transition(.opacity)
@@ -30,6 +36,8 @@ struct RootView: View {
         }
         .animation(.easeOut(duration: 0.22), value: model.toast?.id)
         .animation(.easeOut(duration: 0.2), value: model.settings.hasOnboarded)
+        .animation(.easeOut(duration: 0.2), value: model.didCheckTranslationSetup)
+        .animation(.easeOut(duration: 0.2), value: model.translationSetupReady)
         .animation(.easeOut(duration: 0.2), value: model.readingArticleID)
         .onAppear {
             model.openWindowAction = openWindow

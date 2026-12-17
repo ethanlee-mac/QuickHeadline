@@ -361,8 +361,8 @@ public struct AppDataSet: Codable, Sendable {
 
 // MARK: - Display
 
-/// 언어별로 무엇을 함께 보여줄지 정한다. 기본은 원문이고, 나머지는
-/// 사용자가 켤 때만 헤드라인 아래에 붙는다.
+/// 언어별로 무엇을 함께 보여줄지 정한다. 기본은 도움 표시를 모두 켠 상태라
+/// 원문과 함께 후리가나·발음·뜻·핵심 단어가 붙는다. 사용자가 언어별로 끌 수 있다.
 public struct LanguageDisplay: Codable, Equatable, Sendable {
     public var showFurigana: Bool
     public var showPronunciation: Bool
@@ -370,10 +370,10 @@ public struct LanguageDisplay: Codable, Equatable, Sendable {
     public var showGlossary: Bool
 
     public init(
-        showFurigana: Bool = false,
-        showPronunciation: Bool = false,
-        showMeaning: Bool = false,
-        showGlossary: Bool = false
+        showFurigana: Bool = true,
+        showPronunciation: Bool = true,
+        showMeaning: Bool = true,
+        showGlossary: Bool = true
     ) {
         self.showFurigana = showFurigana
         self.showPronunciation = showPronunciation
@@ -381,17 +381,24 @@ public struct LanguageDisplay: Codable, Equatable, Sendable {
         self.showGlossary = showGlossary
     }
 
-    /// 일본어 기본: 원문 + 후리가나. 발음·뜻은 도움을 펼칠 때.
-    public static let recommendedJapanese = LanguageDisplay(showFurigana: true)
-    /// 영어 기본: 원문만. 핵심 단어·뜻은 도움을 펼칠 때.
-    public static let recommendedEnglish = LanguageDisplay()
+    /// 일본어 기본: 후리가나·한국어 발음·뜻 모두 켜짐.
+    public static let recommendedJapanese = LanguageDisplay(
+        showFurigana: true,
+        showPronunciation: true,
+        showMeaning: true
+    )
+    /// 영어 기본: 핵심 단어·뜻 모두 켜짐.
+    public static let recommendedEnglish = LanguageDisplay(
+        showMeaning: true,
+        showGlossary: true
+    )
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        showFurigana = try c.decodeIfPresent(Bool.self, forKey: .showFurigana) ?? false
-        showPronunciation = try c.decodeIfPresent(Bool.self, forKey: .showPronunciation) ?? false
-        showMeaning = try c.decodeIfPresent(Bool.self, forKey: .showMeaning) ?? false
-        showGlossary = try c.decodeIfPresent(Bool.self, forKey: .showGlossary) ?? false
+        showFurigana = try c.decodeIfPresent(Bool.self, forKey: .showFurigana) ?? true
+        showPronunciation = try c.decodeIfPresent(Bool.self, forKey: .showPronunciation) ?? true
+        showMeaning = try c.decodeIfPresent(Bool.self, forKey: .showMeaning) ?? true
+        showGlossary = try c.decodeIfPresent(Bool.self, forKey: .showGlossary) ?? true
     }
 }
 

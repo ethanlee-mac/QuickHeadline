@@ -28,8 +28,9 @@ public enum ContentLanguage: String, Codable, CaseIterable, Sendable, Identifiab
     /// 글자 도감·읽기 커버리지를 쓰는 언어인지.
     public var usesCharacterCoverage: Bool { self == .japanese }
 
-    /// 번역 프로바이더에 넘기는 원문 언어 코드.
-    public var translationSourceCode: String { rawValue }
+    /// 번역 프로바이더·Apple Translation에 넘기는 원문 언어 코드.
+    /// Apple Translation API는 로케일 ID(`ja-JP`/`en-US`)를 요구한다.
+    public var translationSourceCode: String { localeIdentifier }
 }
 
 /// TTS 엔진 선택. auto는 edge-tts가 설치되어 있으면 Edge, 아니면 Apple.

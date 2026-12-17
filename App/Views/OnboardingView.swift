@@ -18,6 +18,7 @@ struct OnboardingView: View {
     @State private var holdSeconds = 12
     @State private var autoSpeak = true
     @State private var quietHours = true
+    @State private var showTranslationGate = false
 
     private var selected: Set<String> {
         selections[editingLanguage] ?? []
@@ -39,6 +40,20 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(QNColor.bg)
+        .overlay {
+            if showTranslationGate {
+                TranslationSetupGateView()
+                    .environmentObject(model)
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: showTranslationGate)
+        .onChange(of: model.translationSetupReady) { _, ready in
+            guard ready, showTranslationGate else { return }
+            showTranslationGate = false
+            finish()
+        }
     }
 
     // MARK: - Preview pane
@@ -498,6 +513,18 @@ struct OnboardingView: View {
                 RoundedRectangle(cornerRadius: QN.rMD, style: .continuous)
                     .fill(QNColor.gold.opacity(0.08))
             )
+
+            if !model.translationSetupReady {
+                HStack(spacing: 8) {
+                    Image(systemName: "character.book.closed")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(QNColor.accent)
+                    Text(L("시작하기 전에 필요한 Apple 번역 언어팩을 먼저 준비할게요."))
+                        .font(QNFont.caption(11))
+                        .foregroundStyle(QNColor.textSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 
@@ -541,8 +568,8 @@ struct OnboardingView: View {
     private var footer: some View {
         HStack(spacing: 10) {
             if step == 0 {
-                Button(L("나중에 할게요")) {
-                    finish()
+                Button(L("기본값으로 계속")) {
+                    requestFinish()
                 }
                 .buttonStyle(.plain)
                 .font(QNFont.caption(11.5))
@@ -575,7 +602,7 @@ struct OnboardingView: View {
                 if step == 0 {
                     withAnimation(.easeOut(duration: 0.18)) { step = 1 }
                 } else {
-                    finish()
+                    requestFinish()
                 }
             } label: {
                 HStack(spacing: 5) {
@@ -586,6 +613,14 @@ struct OnboardingView: View {
             }
             .buttonStyle(QNPrimaryButtonStyle())
             .disabled(selected.isEmpty)
+        }
+    }
+
+    private func requestFinish() {
+        if model.translationSetupReady {
+            finish()
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) { showTranslationGate = true }
         }
     }
 
