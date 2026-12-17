@@ -18,8 +18,9 @@ concurrency:
 jobs:
   test-and-build:
     # 앱 배포 대상이 macOS 26 / Xcode 26이라 러너도 macOS 26이 필요하다.
-    # macos-latest가 아직 26이 아니면 runs-on: macos-26 으로 고정한다.
-    runs-on: macos-latest
+    # macos-latest(arm64)는 용량 부족으로 "job was not acquired by Runner" 15분 타임아웃이 잦아
+    # Xcode 26이 설치된 Intel(x64) 러너로 고정한다.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
