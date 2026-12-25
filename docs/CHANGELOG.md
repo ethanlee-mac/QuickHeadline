@@ -3,6 +3,12 @@
 > 각 항목: platform 태그 + error_code(해당 시) + perf/cache 영향 1줄.
 
 ## [Unreleased]
+### Changed
+- macos 번역 작업 수명주기 분리 — 글별 번역 작업을 `KeyedTaskRegistry`(Core)로 옮겨 취소·대체·정리를 토큰으로 관리한다. `TranslationOutputValidator`로 번역문이 한국어인지 검증하고, `TranslationProviderClient`에 90초 watchdog 타임아웃을 추가해 응답 없는 요청도 실패로 정리한다. `swift test` 252개 0실패, Debug 빌드 성공
+
+### Fixed
+- macos `다시 번역` 버튼이 본문 번역 중 잠기던 문제 — 준비 중이어도 버튼을 누를 수 있고, 진행 중인 요청은 취소·대체한다. 응답 없는 이전 요청이 늦게 끝나도 새 번역 결과를 덮어쓰지 못한다 · `E-MACOS-MODEL-0502`
+- macos 번역 서버가 일본어 원문을 그대로 돌려줄 때 번역문으로 캐시되던 문제 — 한국어가 아닌 응답(가나 잔존·한자만 남은 일본어)을 실패로 처리해 Apple 폴백·재시도 경로로 보내고, 이미 저장된 잘못된 뜻과 캐시도 다시 번역 대상으로 본다 · `E-MACOS-MODEL-0504`
 
 ## [0.3.0] - 2026-12-17
 ### Added

@@ -702,16 +702,13 @@ struct ReaderView: View {
 
     /// 이 글만 다른 번역 프로바이더·모델로 다시 번역한다. 설정의 언어별
     /// 경로는 건드리지 않고, 결과는 기존 제목·문장 캐시에 덮어쓴다.
-    /// 비활성 사유(준비 중 / 프로바이더 없음 / Apple 언어팩 필요)를 툴팁에 표시한다.
+    /// 비활성 사유(프로바이더 없음 / Apple 언어팩 필요)를 툴팁에 표시한다.
+    /// 준비 중이어도 다시 번역을 누를 수 있다. 진행 중인 요청은 재번역이 취소·대체한다.
     private var retranslateDisabled: Bool {
-        model.isPreparingArticle(live.id)
-            || model.translationProviders.enabledProviders.isEmpty
+        model.translationProviders.enabledProviders.isEmpty
     }
 
     private var retranslateHelp: String {
-        if model.isPreparingArticle(live.id) {
-            return L("번역을 준비하고 있어요. 잠시만 기다려 주세요.")
-        }
         if model.translationProviders.enabledProviders.isEmpty {
             return L("사용할 수 있는 번역 프로바이더가 없어요. 설정에서 프로바이더를 추가해 주세요.")
         }

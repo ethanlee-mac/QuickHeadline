@@ -164,8 +164,16 @@ public enum TranslationCache {
     }
 
     public static func lookup(_ translations: [String: String], text: String, language: ContentLanguage) -> String? {
-        if let value = translations[key(text, language: language)] { return value }
-        if language == .japanese { return translations[text] }
+        // 예전에 일본어 원문이 번역문으로 저장된 캐시는 없는 것으로 보고 다시 번역한다.
+        if let value = translations[key(text, language: language)],
+           TranslationOutputValidator.isAcceptable(value, language: language) {
+            return value
+        }
+        if language == .japanese,
+           let value = translations[text],
+           TranslationOutputValidator.isAcceptable(value, language: language) {
+            return value
+        }
         return nil
     }
 

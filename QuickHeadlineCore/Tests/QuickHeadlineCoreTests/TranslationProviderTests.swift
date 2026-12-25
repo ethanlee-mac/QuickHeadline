@@ -360,6 +360,116 @@ final class TranslationProviderClientTests: XCTestCase {
         XCTAssertEqual(info.providerType, .ollama)
         XCTAssertEqual(info.language, .english)
     }
+
+    func testTranslateRejectsJapaneseRewrite() async {
+        StubURLProtocol.handler = { _ in
+            let body = #"{"choices":[{"message":{"content":"{\"translations\":[\"※今回は初めてエッセイを書かせていただきます。\"]}"}}]}"#
+            return (200, Data(body.utf8))
+        }
+        let provider = TranslationProvider(name: "Local", type: .openAICompatible,
+                                           baseURL: "http://127.0.0.1:8795/v1", model: "m")
+        let client = TranslationProviderClient(session: makeStubbedSession())
+        do {
+            _ = try await client.translate(
+                ["※今回は初めてのエッセイを書かせていただきます。"],
+                language: .japanese,
+                provider: provider,
+                apiKey: ""
+            )
+            XCTFail("expected invalidTranslationLanguage")
+        } catch {
+            XCTAssertEqual(error as? TranslationProviderError, .invalidTranslationLanguage)
+        }
+    }
+
+    func testTranslateTimesOutWhenServerNeverResponds() async {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [HangingURLProtocol.self]
+        let client = TranslationProviderClient(
+            session: URLSession(configuration: configuration),
+            timeout: 0.2
+        )
+        let provider = TranslationProvider(name: "Hang", type: .openAICompatible,
+                                           baseURL: "http://127.0.0.1:8795/v1", model: "m")
+        let started = Date()
+        do {
+            _ = try await client.translate(["こんにちは"], provider: provider, apiKey: "")
+            XCTFail("expected timedOut")
+        } catch {
+            XCTAssertEqual(error as? TranslationProviderError, .timedOut)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5)
+    }
+}
+
+final class HangingURLProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {}
+    override func stopLoading() {}
+}
+
+final class TranslationOutputValidatorTests: XCTestCase {
+    func testRejectsJapaneseRewriteWithoutHangul() {
+        let value = "※今回は初めてエッセイを書かせていただきます。"
+        XCTAssertFalse(TranslationOutputValidator.isAcceptable(value, language: .japanese))
+        XCTAssertThrowsError(try TranslationOutputValidator.validate(
+            [value],
+            sources: ["※今回は初めてのエッセイを書かせていただきます。"],
+            language: .japanese
+        )) { error in
+            XCTAssertEqual(error as? TranslationProviderError, .invalidTranslationLanguage)
+        }
+    }
+
+    func testAcceptsKoreanTranslationAndMixedProperNoun() {
+        XCTAssertTrue(TranslationOutputValidator.isAcceptable(
+            "※이번에는 처음으로 에세이를 쓰게 되었습니다.",
+            language: .japanese
+        ))
+        XCTAssertTrue(TranslationOutputValidator.isAcceptable(
+            "아리스(ありす)가 웃었다.",
+            language: .japanese
+        ))
+        XCTAssertEqual(
+            try TranslationOutputValidator.validate(
+                ["안녕", "아리스(ありす)가 웃었다."],
+                sources: ["こんにちは", "ありすが笑った。"],
+                language: .japanese
+            ),
+            ["안녕", "아리스(ありす)가 웃었다."]
+        )
+    }
+
+    func testRejectsKanjiOnlyJapaneseRewriteButKeepsLatinNames() {
+        XCTAssertFalse(TranslationOutputValidator.isAcceptable("東京", language: .japanese))
+        XCTAssertTrue(TranslationOutputValidator.isAcceptable("ChatGPT", language: .japanese))
+        XCTAssertTrue(TranslationOutputValidator.isAcceptable("ChatGPT", language: .english))
+        XCTAssertFalse(TranslationOutputValidator.isAcceptable("こんにちは", language: .english))
+        XCTAssertFalse(TranslationOutputValidator.isAcceptable("   ", language: .japanese))
+    }
+
+    func testCountMismatchIsReported() {
+        XCTAssertThrowsError(try TranslationOutputValidator.validate(
+            ["안녕"],
+            sources: ["こんにちは", "さようなら"],
+            language: .japanese
+        )) { error in
+            XCTAssertEqual(error as? TranslationProviderError, .countMismatch)
+        }
+    }
+
+    func testCacheLookupIgnoresStoredJapaneseRewrite() {
+        let translations = [
+            TranslationCache.key("こんにちは", language: .japanese): "こんにちは",
+            TranslationCache.key("さようなら", language: .japanese): "안녕히 가세요"
+        ]
+        XCTAssertNil(TranslationCache.lookup(translations, text: "こんにちは", language: .japanese))
+        XCTAssertEqual(
+            TranslationCache.lookup(translations, text: "さようなら", language: .japanese),
+            "안녕히 가세요"
+        )
+    }
 }
 
 private final class RequestInfoBox: @unchecked Sendable {
