@@ -177,7 +177,7 @@ final class AppModel: ObservableObject {
     private var toastTask: Task<Void, Never>?
     private var translatingCount = 0
     private var translationBatchRunning = false
-    private var articleTranslationTasks: [UUID: Task<Void, Never>] = [:]
+    private let articleTranslationJobs = KeyedTaskRegistry<UUID>()
     /// 글별 영어 glossary 후보. `NLTagger`는 문장마다 새로 만들면 비용이 커서
     /// 리더를 열 때마다 돌리지 않고, 글당 한 번만 계산해 재사용한다.
     private var articleGlossaryTerms: [UUID: Set<String>] = [:]
@@ -1550,7 +1550,12 @@ final class AppModel: ObservableObject {
                 }
                 translationNotice = nil
                 return out
+            } catch is CancellationError {
+                return out
+            } catch let error as URLError where error.code == .cancelled {
+                return out
             } catch {
+                if Task.isCancelled { return out }
                 let code = (error as? TranslationProviderError)?.code ?? "E-MACOS-MODEL-0502"
                 TranslationUsageStore.shared.recordFailure(
                     kind: purpose,
@@ -1847,6 +1852,8 @@ final class AppModel: ObservableObject {
             glossary = await translateGlossaryItems(requests, provider: override)
         }
 
+        // 취소된 작업이 늦게 끝나 새 번역 결과를 덮어쓰지 않게 막는다.
+        guard !Task.isCancelled else { return }
         var next = data
         var changed = false
         for (source, value) in translations where !source.isEmpty && !value.isEmpty {
@@ -1916,24 +1923,29 @@ final class AppModel: ObservableObject {
         provider: TranslationProvider? = nil,
         force: Bool = false
     ) async {
-        if let running = articleTranslationTasks[articleID] {
-            await running.value
-            if !force { return }
+        if let running = articleTranslationJobs.job(for: articleID) {
+            if !force {
+                await running.task.value
+                return
+            }
+            // 응답 없이 매달린 요청이 있어도 새 번역이 바로 출발하게 한다.
+            running.task.cancel()
         }
-        let task = Task {
-            await performArticleTranslation(articleID, provider: provider, force: force)
+        let job = articleTranslationJobs.start(articleID, replacing: force) {
+            await self.performArticleTranslation(articleID, provider: provider, force: force)
         }
-        articleTranslationTasks[articleID] = task
-        await task.value
-        articleTranslationTasks[articleID] = nil
+        await job.task.value
+        articleTranslationJobs.finish(articleID, token: job.token)
     }
 
     /// 리더에서 도움을 펼 때 호출한다. 번역이 이미 있으면 아무 일도 하지 않는다.
     /// 무거운 glossary 후보 계산은 메인 액터에서 돌리지 않는다.
     func prepareBodyTranslation(_ articleID: UUID) {
         guard let article = article(with: articleID) else { return }
-        let bodyMissing = article.titleMeaning.isEmpty
-            || article.sentences.contains { $0.meaning.isEmpty }
+        let bodyMissing = meaningNeedsTranslation(article.titleMeaning, language: article.language)
+            || article.sentences.contains {
+                meaningNeedsTranslation($0.meaning, language: article.language)
+            }
         if bodyMissing || bodyTranslationPending(for: article) {
             startBodyTranslation(articleID, article: article)
             return
@@ -1960,8 +1972,10 @@ final class AppModel: ObservableObject {
     /// `prepareBodyTranslation`의 실제 시작 경로. 같은 글을 이미 준비 중이면 무시한다.
     private func startBodyTranslation(_ articleID: UUID, article: Article) {
         guard preparingArticleIDs.insert(articleID).inserted else { return }
-        let pending = article.sentences.filter { $0.meaning.isEmpty }.count
-            + (article.titleMeaning.isEmpty ? 1 : 0)
+        let pending = article.sentences.filter {
+            meaningNeedsTranslation($0.meaning, language: article.language)
+        }.count
+            + (meaningNeedsTranslation(article.titleMeaning, language: article.language) ? 1 : 0)
         bodyTranslationPending[articleID] = pending
         DebugLogger.info("READER", "도움 번역 시작 · \(article.noteKey) · 문장 \(pending)개")
         Task {
@@ -1987,7 +2001,9 @@ final class AppModel: ObservableObject {
         force: Bool = false
     ) async {
         guard let article = data.articles.first(where: { $0.id == articleID }) else { return }
-        guard force || article.titleMeaning.isEmpty || bodyTranslationPending(for: article) else {
+        guard force
+            || meaningNeedsTranslation(article.titleMeaning, language: article.language)
+            || bodyTranslationPending(for: article) else {
             return
         }
 
@@ -1996,11 +2012,14 @@ final class AppModel: ObservableObject {
         defer { endTranslating() }
         translationAvailable = true
         await translateArticleBody(article, provider: provider)
+        // 재번역이 이 작업을 취소·대체했으면 실패로 기록하지 않는다.
+        if Task.isCancelled { return }
         // 프로바이더 오류는 translateTexts 안에서 삼켜지므로, 결과가 실제로
         // 채워졌는지로 성패를 판정한다. 실패하면 리더가 멈춘 것처럼 보이지 않게
         // 실패 상태를 남겨 '다시 시도' 경로를 제공한다.
         if let updated = data.articles.first(where: { $0.id == articleID }),
-           bodyTranslationPending(for: updated) || updated.titleMeaning.isEmpty {
+           bodyTranslationPending(for: updated)
+            || meaningNeedsTranslation(updated.titleMeaning, language: updated.language) {
             failedArticleTranslations.insert(articleID)
             DebugLogger.info("MODEL", "글 번역 미완료 · \(article.noteKey)")
         } else {
@@ -2016,8 +2035,16 @@ final class AppModel: ObservableObject {
     /// 문장 뜻이 비었으면 즉시 true. 영어 glossary는 후보 추출이 무거우므로
     /// (`NLTagger`) 캐시된 후보로만 판정하고, 아직 계산 전이면 false로 둔다.
     /// 실제 glossary 확인은 `prepareBodyTranslation`이 백그라운드에서 한 번 한다.
+    /// 저장된 뜻이 비었거나 한국어 번역이 아니면 다시 번역할 대상으로 본다.
+    /// 예전에 일본어 원문이 그대로 저장된 문장도 다음 번역에서 한국어로 덮어쓴다.
+    private func meaningNeedsTranslation(_ meaning: String, language: ContentLanguage) -> Bool {
+        meaning.isEmpty || !TranslationOutputValidator.isAcceptable(meaning, language: language)
+    }
+
     func bodyTranslationPending(for article: Article) -> Bool {
-        if article.sentences.contains(where: { $0.meaning.isEmpty }) { return true }
+        if article.sentences.contains(where: {
+            meaningNeedsTranslation($0.meaning, language: article.language)
+        }) { return true }
         guard article.language == .english,
               let terms = articleGlossaryTerms[article.id] else { return false }
         return TranslationCache.hasMissingGlossary(terms, translations: data.translations)
@@ -2051,7 +2078,8 @@ final class AppModel: ObservableObject {
             return true
         }
         guard failedArticleTranslations.contains(articleID) else { return false }
-        return bodyTranslationPending(for: article) || article.titleMeaning.isEmpty
+        return bodyTranslationPending(for: article)
+            || meaningNeedsTranslation(article.titleMeaning, language: article.language)
     }
 
     /// 리더의 '다시 시도'. 실패 표시를 지우고 번역을 새로 요청한다.
@@ -2121,11 +2149,9 @@ final class AppModel: ObservableObject {
                     return
                 }
             }
-            // 진행 중인 기본 번역이 있으면 먼저 끝내고 캐시를 비운다.
-            // 순서를 지키지 않으면 이전 결과가 새 캐시를 덮어쓸 수 있다.
-            if let running = articleTranslationTasks[articleID] {
-                await running.value
-            }
+            // 진행 중인 기본 번역이 있으면 취소한다. 응답이 늦게 와도 취소된
+            // 작업은 결과를 저장하지 않으므로 새 캐시를 덮어쓰지 않는다.
+            articleTranslationJobs.job(for: articleID)?.task.cancel()
             let terms = await Self.glossaryTerms(for: article)
             articleGlossaryTerms[articleID] = terms
             invalidateArticleTranslations(article, glossaryTerms: terms)

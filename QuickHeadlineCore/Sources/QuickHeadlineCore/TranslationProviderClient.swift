@@ -71,15 +71,21 @@ public struct TranslationRequestInfo: Sendable {
 /// OpenAI-compatible chat client used by both remote providers and local Ollama.
 /// Ollama is called through its OpenAI-compatible `/v1/chat/completions` endpoint.
 public struct TranslationProviderClient {
+    /// 원격 번역 요청 하나에 허용하는 최대 대기 시간(초).
+    public static let defaultTimeout: TimeInterval = 90
+
     private let session: URLSession
+    private let timeout: TimeInterval
     /// 호출 계측용. 원격 요청이 나갈 때마다 요청 정보를 알린다.
     private let onRequest: (@Sendable (TranslationRequestInfo) -> Void)?
 
     public init(
         session: URLSession = .shared,
+        timeout: TimeInterval = TranslationProviderClient.defaultTimeout,
         onRequest: (@Sendable (TranslationRequestInfo) -> Void)? = nil
     ) {
         self.session = session
+        self.timeout = timeout
         self.onRequest = onRequest
     }
 
@@ -99,7 +105,7 @@ public struct TranslationProviderClient {
 
         // 웹 엔진은 API 키·모델 없이 문단을 직접 보낸다. 계측은 청크 요청 단위로 남긴다.
         if let engine = provider.type.webEngine {
-            return try await WebTranslateClient.translate(cleaned, engine: engine) { count in
+            let values = try await WebTranslateClient.translate(cleaned, engine: engine) { count in
                 onRequest?(TranslationRequestInfo(
                     kind: purpose,
                     count: count,
@@ -109,6 +115,11 @@ public struct TranslationProviderClient {
                     language: language
                 ))
             }
+            return try TranslationOutputValidator.validate(
+                values,
+                sources: cleaned,
+                language: language
+            )
         }
 
         var output: [String] = []
@@ -155,7 +166,8 @@ public struct TranslationProviderClient {
             )
             return head + tail
         } catch TranslationProviderError.http(let status) where Self.isRetryable(status) {
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            try Task.checkCancellation()
             return try await translateChunk(
                 texts,
                 language: language,
@@ -173,8 +185,10 @@ public struct TranslationProviderClient {
         apiKey: String,
         purpose: String
     ) async throws -> [String] {
+        try Task.checkCancellation()
         var request = try Self.makeChatRequest(texts: texts, language: language, provider: provider, apiKey: apiKey)
-        request.timeoutInterval = 90
+        // 내장 타임아웃은 watchdog보다 조금 뒤에 두어 상태 정리가 항상 watchdog 쪽으로 먼저 오게 한다.
+        request.timeoutInterval = timeout + 5
         onRequest?(TranslationRequestInfo(
             kind: purpose,
             count: texts.count,
@@ -183,13 +197,41 @@ public struct TranslationProviderClient {
             providerType: provider.type,
             language: language
         ))
-        let (data, response) = try await session.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await dataWithTimeout(for: request)
+        } catch let error as URLError where error.code == .timedOut {
+            throw TranslationProviderError.timedOut
+        }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw TranslationProviderError.http(status) }
         guard let content = Self.responseText(data) else {
             throw TranslationProviderError.emptyResponse
         }
-        return try Self.parseTranslations(content, expected: texts.count)
+        let values = try Self.parseTranslations(content, expected: texts.count)
+        return try TranslationOutputValidator.validate(values, sources: texts, language: language)
+    }
+
+    /// `URLSession`의 내장 타임아웃이 동작하지 않는 경우에도 요청이 영원히
+    /// 매달리지 않도록 별도 watchdog으로 경주시킨다.
+    private func dataWithTimeout(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let timeout = self.timeout
+        let session = self.session
+        return try await withThrowingTaskGroup(of: (Data, URLResponse).self) { group in
+            group.addTask {
+                try await session.data(for: request)
+            }
+            group.addTask {
+                try await Task.sleep(nanoseconds: UInt64(max(0, timeout) * 1_000_000_000))
+                throw TranslationProviderError.timedOut
+            }
+            guard let result = try await group.next() else {
+                throw TranslationProviderError.timedOut
+            }
+            group.cancelAll()
+            return result
+        }
     }
 
     private static func isRetryable(_ status: Int) -> Bool {

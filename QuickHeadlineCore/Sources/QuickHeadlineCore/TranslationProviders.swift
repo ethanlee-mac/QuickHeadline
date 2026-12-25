@@ -337,6 +337,8 @@ public enum TranslationProviderError: Error, LocalizedError, Equatable, Sendable
     case invalidFormat
     case countMismatch
     case modelsUnavailable
+    case timedOut
+    case invalidTranslationLanguage
 
     public var errorDescription: String? {
         switch self {
@@ -347,14 +349,17 @@ public enum TranslationProviderError: Error, LocalizedError, Equatable, Sendable
         case .invalidFormat: return "번역 결과 형식이 올바르지 않아요."
         case .countMismatch: return "번역 문장 수가 원문과 맞지 않아요."
         case .modelsUnavailable: return "모델 목록을 불러오지 못했어요."
+        case .timedOut: return "번역 서버 응답이 시간 안에 오지 않았어요."
+        case .invalidTranslationLanguage: return "번역 결과가 한국어로 번역되지 않았어요."
         }
     }
 
     public var code: String {
         switch self {
         case .notConfigured: return "E-MACOS-MODEL-0503"
-        case .http, .network: return "E-MACOS-MODEL-0502"
-        case .emptyResponse, .invalidFormat, .countMismatch: return "E-MACOS-MODEL-0504"
+        case .http, .network, .timedOut: return "E-MACOS-MODEL-0502"
+        case .emptyResponse, .invalidFormat, .countMismatch, .invalidTranslationLanguage:
+            return "E-MACOS-MODEL-0504"
         case .modelsUnavailable: return "E-MACOS-MODEL-0505"
         }
     }
